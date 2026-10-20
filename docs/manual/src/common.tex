@@ -1,0 +1,161 @@
+\begin{titlepage}
+  \begin{center}
+
+  {\Huge BUS\_GPIO}
+
+  \vspace{25mm}
+
+  \includegraphics[width=0.90\textwidth,height=\textheight,keepaspectratio]{img/AFRL.png}
+
+  \vspace{25mm}
+
+  \today
+
+  \vspace{15mm}
+
+  {\Large Jay Convertino}
+
+  \end{center}
+\end{titlepage}
+
+\tableofcontents
+
+\newpage
+
+\section{Usage}
+
+\subsection{Introduction}
+
+\par
+BUS GPIO is a core for interfacing over generic input/output to a bus of choice. The data can then be accessed over a BUS,
+currently AXI lite or Wishbone Standard, and processed as needed. All input and output over the bus goes out directly to the IO.
+The following is information on how to use the device in an FPGA, software, and in simulation.
+
+\subsection{Dependencies}
+
+\par
+The following are the dependencies of the cores.
+
+\begin{itemize}
+  \item fusesoc 2.X
+  \item iverilog (simulation)
+  \item cocotb (simulation)
+\end{itemize}
+
+\input{src/fusesoc/depend_axi_lite_gpio.tex}
+
+\input{src/fusesoc/depend_wishbone_standard_gpio.tex}
+
+\input{src/fusesoc/depend_up_gpio.tex}
+
+\subsection{In a Project}
+\par
+First, pick a core that matches the target bus in question. Then connect the BUS GPIO core to that bus. Once this is complete the GPIO pins will need
+to be routed.
+
+\section{Architecture}
+\par
+This core is made up of other cores that are documented in detail in there source. The cores this is made up of are the,
+\begin{itemize}
+  \item \textbf{up\_axi} An AXI Lite to uP converter core (see core for documentation).
+  \item \textbf{up\_wishbone\_standard} A wishbone standard to uP converter core (see core for documentation).
+  \item \textbf{up\_gpio} Takes uP bus and coverts it to interface with general purpose input/output (see module documentation for information \ref{Module Documentation}).
+\end{itemize}
+
+For register documentation please see up\_gpio in \ref{Module Documentation}
+
+\section{Building}
+
+\par
+The BUS GPIO is written in Verilog 2001. It should synthesize in any modern FPGA software. The core comes as a fusesoc packaged core and can be included in any other core. Be sure to make sure you have meet the dependencies listed in the previous section. Linting is performed by verible using the lint target.
+
+\subsection{fusesoc}
+\par
+Fusesoc is a system for building FPGA software without relying on the internal project management of the tool. Avoiding vendor lock in to Vivado or Quartus.
+These cores, when included in a project, can be easily integrated and targets created based upon the end developer needs. The core by itself is not a part of
+a system and should be integrated into a fusesoc based system. Simulations are setup to use fusesoc and are a part of its targets.
+
+\subsection{Source Files}
+
+\input{src/fusesoc/files_axi_lite_gpio.tex}
+
+\input{src/fusesoc/files_wishbone_standard_gpio.tex}
+
+\input{src/fusesoc/files_up_gpio.tex}
+
+\subsection{Targets}
+
+\input{src/fusesoc/targets_axi_lite_gpio.tex}
+
+\input{src/fusesoc/targets_wishbone_standard_gpio.tex}
+
+\input{src/fusesoc/targets_up_gpio.tex}
+
+\subsection{Directory Guide}
+
+\par
+Below highlights important folders from the root of the directory.
+
+\begin{enumerate}
+  \item \textbf{docs} Contains all documentation related to this project.
+    \begin{itemize}
+      \item \textbf{manual} Contains user manual and github page that are generated from the latex sources.
+    \end{itemize}
+  \item \textbf{src} Contains source files for the core
+  \item \textbf{tb} Contains test bench files for iverilog and cocotb
+    \begin{itemize}
+      \item \textbf{cocotb} testbench files
+    \end{itemize}
+\end{enumerate}
+
+\newpage
+
+\section{Simulation}
+\par
+There are a few different simulations that can be run for this core.
+
+\subsection{cocotb}
+\par
+Cocotb is the only method for simulating the various interations of the bus\_GPIO core. At the moment there is a
+axi\_lite, wishbone\_standard, and uP based versions. This is currently set to use icarus as the sim tool for cocotb.
+
+\par
+To run the wishbone sim use the command below.
+\begin{lstlisting}[language=bash]
+fusesoc run --target sim_cocotb AFRL:device:wishbone_standard_gpio:1.0.0
+\end{lstlisting}
+
+\par
+To run the axi\_lite sim use the command below.
+\begin{lstlisting}[language=bash]
+fusesoc run --target sim_cocotb AFRL:device:axi_lite_gpio:1.0.0
+\end{lstlisting}
+
+\par
+To run the uP sim use the command below.
+\begin{lstlisting}[language=bash]
+fusesoc run --target sim_cocotb AFRL:device:up_gpio:1.0.0
+\end{lstlisting}
+
+\newpage
+
+\section{Module Documentation} \label{Module Documentation}
+
+\par
+up\_gpio is the module that provides the general purpose input/output.
+The uP bus is the microprocessor bus based on Analog Devices design. It resembles a APB bus in design,
+and is the bridge to other buses BUS UART can use. This makes changing for AXI Lite, to Wishbone to whatever
+quick and painless.
+
+\par
+axi\_lite\_gpio module adds a AXI Lite to uP (microprocessor) bus converter. The converter is
+from Analog Devices.
+
+\par
+wishbone\_standard\_gpio module adds a Wishbone Standard to uP (microprocessor) bus converter. This
+converter was designed for Wishbone Standard only, NOT pipelined.
+
+\vspace{15mm}
+\par
+The next sections document these modules in great detail. up\_gpio contains the register map explained, and what the various bits do.
+

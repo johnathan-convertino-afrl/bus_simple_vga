@@ -1,0 +1,34 @@
+\documentclass[usletter]{article}
+\usepackage{DejaVuSans}
+\renewcommand*\familydefault{\sfdefault}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{pdfpages}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+
+  \include{src/common.tex}
+
+  %module documentation section
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,axi\_lite\_gpio,p1}, pagecommand={}]{files_axi_lite_gpio-v.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,wishbone\_standard\_gpio,p1}, pagecommand={}]{files_wishbone_standard_gpio-v.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,up\_gpio,p1,
+                                 2,subsubsection,1,Registers,p2}, pagecommand={}]{files_up_gpio-v.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_wishbone\_standard python,p1}, pagecommand={}]{files2_tb_cocotb_wishbone_standard-py.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_wishbone\_standard verilog,p1}, pagecommand={}]{files2_tb_cocotb_wishbone_standard-v.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_axi\_lite python,p1}, pagecommand={}]{files2_tb_cocotb_axi_lite-py.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_axi\_lite verilog,p1}, pagecommand={}]{files2_tb_cocotb_axi_lite-v.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_up python,p1}, pagecommand={}]{files2_tb_cocotb_up-py.pdf}
+
+  \includepdf[pages=-, addtotoc={1,subsection,1,tb\_cocotb\_up verilog,p1}, pagecommand={}]{files2_tb_cocotb_up-v.pdf}
+
+\end{document}

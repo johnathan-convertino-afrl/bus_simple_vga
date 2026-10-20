@@ -1,0 +1,1 @@
+﻿NDFramePage.OnPageTitleLoaded("SystemVerilogModule:inst_up_gpio","inst_up_gpio");NDSummary.OnSummaryLoaded("SystemVerilogModule:inst_up_gpio",[["SystemVerilog","SystemVerilog"]],[["Modules","Module"]],[[141,0,0,"inst_up_gpio"]]);

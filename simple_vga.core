@@ -1,0 +1,47 @@
+CAPI=2:
+
+name: AFRL:device:simple_vga:1.0.0
+description: VGA 640x480@60hz or 640x400@70hz(320x200 line doubled) with 16bit or 8bit palette modes.
+
+filesets:
+  src:
+    files:
+      - src/simple_vga.v
+    file_type: verilogSource
+
+  tb_cocotb:
+    files:
+      - tb/tb_cocotb_vga.py : {file_type : user, copyto : .}
+      - tb/tb_cocotb_vga.v : { file_type: verilogSource }
+      - tb/VGA_Palette.gpl : {file_type : user, copyto : .}
+    
+  dep:
+    depend:
+      - AFRL:utility:helper:1.0.0
+    
+targets:
+  default: &default
+    description: Default for IP intergration.
+    filesets: [src, dep]
+
+  lint:
+    description: Lint with Verible
+    toplevel: simple_vga
+    filesets: [src]
+    default_tool: veriblelint
+    tools:
+      veriblelint:
+        rules:
+         - "-explicit-parameter-storage-type,-parameter-name-style,-line-length,-no-trailing-spaces"
+         
+  sim_cocotb:
+    <<: *default
+    description: Cocotb unit tests
+    flow: sim
+    flow_options:
+      tool: icarus
+      cocotb_module: tb_cocotb_vga
+      timescale: 1ns/1ns
+      vcs_options: [-timescale=1ns/1ns]
+    filesets_append: [tb_cocotb]
+    toplevel: tb_cocotb
