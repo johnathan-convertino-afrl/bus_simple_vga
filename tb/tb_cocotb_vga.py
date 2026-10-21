@@ -91,21 +91,27 @@ async def vga_8bit_320(dut):
     await reset_dut(dut)
 
     with open("VGA_Palette.gpl", "rb") as fp:
-      palette = GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0]
+      palette = bytearray(GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0])
+      # no idea the 1st 3 byte element looks to be the last one, so move it.
+      for i in range(0, 3):
+        temp = palette.pop(0)
+        palette.append(temp)
 
     for p in range(0, 256):
-      pixels = [p] * 64000
+      pixels = bytearray([p] * 64000)
 
-      while(dut.rd_addr.value.integer < 64000):
+      while(dut.vga_vsync.value.integer == 1):
         await RisingEdge(dut.clk)
         
-        while(dut.rd_addr_valid.value.integer == 0):
-          await RisingEdge(dut.clk)
-        
-        dut.rd_data.value = pixels[dut.rd_addr.value.integer]
+        if dut.rd_addr_valid.value.integer:
+          dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
         
         if dut.palette_addr_valid.value.integer:
-          dut.palette_data.value = palette[dut.pallette_addr.value.integer]
+          dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+      
+      #sync started, so lets wait till the frame is done
+      await Timer(384, units="us")
+      
     # await RisingEdge(dut.clk)
     # dut._log.info(f'FALLING EDGE {p}')
     # p = p + 1

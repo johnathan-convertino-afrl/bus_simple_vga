@@ -78,7 +78,8 @@ module tb_cocotb
     input           mode_8bit,
     input           mode_320p,
     output          vblank,
-    output          hblank
+    output          hblank,
+    output          data_read_active
   );
 
   // fst dump command
@@ -114,7 +115,8 @@ module tb_cocotb
     .mode_8bit(mode_8bit),
     .mode_320p(mode_320p),
     .vblank(vblank),
-    .hblank(hblank)
+    .hblank(hblank),
+    .data_read_active(data_read_active)
   );
   
 endmodule
