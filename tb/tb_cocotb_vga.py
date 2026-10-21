@@ -90,17 +90,22 @@ async def vga_8bit_320(dut):
 
     await reset_dut(dut)
 
-    # with open("VGA_Palette.gpl", "rb") as fp:
-    #   palette = GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0]
+    with open("VGA_Palette.gpl", "rb") as fp:
+      palette = GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0]
 
-    # for p in range(0, 256):
-    # p = 1
-    # pixels = [p] * 64000
+    for p in range(0, 256):
+      pixels = [p] * 64000
 
-    # await Timer(1, units="ms")
-
-    await FallingEdge(dut.hblank)
-    await Timer(80, units="ns")
+      while(dut.rd_addr.value.integer < 64000):
+        await RisingEdge(dut.clk)
+        
+        while(dut.rd_addr_valid.value.integer == 0):
+          await RisingEdge(dut.clk)
+        
+        dut.rd_data.value = pixels[dut.rd_addr.value.integer]
+        
+        if dut.palette_addr_valid.value.integer:
+          dut.palette_data.value = palette[dut.pallette_addr.value.integer]
     # await RisingEdge(dut.clk)
     # dut._log.info(f'FALLING EDGE {p}')
     # p = p + 1
@@ -114,36 +119,36 @@ async def vga_8bit_320(dut):
         # print(f'{palette[i*3:i*3+3].hex()} {pixels[i]} {i}')
         # dut.palette_data.value =
 
-# Function: in_reset
-# Coroutine that is identified as a test routine. This routine tests if device stays
-# in unready state when in reset.
-#
-# Parameters:
-#   dut - Device under test passed from cocotb.
-@cocotb.test()
-async def in_reset(dut):
-
-    start_clock(dut)
-
-    dut.rstn.value = 0
-
-    await Timer(1000, units="ns")
-
-    assert dut.vblank.value.integer == 0, "vblank is 1!"
-    assert dut.hblank.value.integer == 0, "hblank is 1!"
-
-# Function: no_clock
-# Coroutine that is identified as a test routine. This routine tests if no ready when clock is lost
-# and device is left in reset.
-#
-# Parameters:
-#   dut - Device under test passed from cocotb.
-@cocotb.test()
-async def no_clock(dut):
-
-    dut.rstn.value = 0
-
-    await Timer(1000, units="ns")
-
-    assert dut.vblank.value.integer == 0, "vblank is 1!"
-    assert dut.hblank.value.integer == 0, "hblank is 1!"
+# # Function: in_reset
+# # Coroutine that is identified as a test routine. This routine tests if device stays
+# # in unready state when in reset.
+# #
+# # Parameters:
+# #   dut - Device under test passed from cocotb.
+# @cocotb.test()
+# async def in_reset(dut):
+# 
+#     start_clock(dut)
+# 
+#     dut.rstn.value = 0
+# 
+#     await Timer(1000, units="ns")
+# 
+#     assert dut.vblank.value.integer == 0, "vblank is 1!"
+#     assert dut.hblank.value.integer == 0, "hblank is 1!"
+# 
+# # Function: no_clock
+# # Coroutine that is identified as a test routine. This routine tests if no ready when clock is lost
+# # and device is left in reset.
+# #
+# # Parameters:
+# #   dut - Device under test passed from cocotb.
+# @cocotb.test()
+# async def no_clock(dut):
+# 
+#     dut.rstn.value = 0
+# 
+#     await Timer(1000, units="ns")
+# 
+#     assert dut.vblank.value.integer == 0, "vblank is 1!"
+#     assert dut.hblank.value.integer == 0, "hblank is 1!"

@@ -6,7 +6,7 @@ description: VGA uP interface with AXI DMA built in.
 filesets:
   src:
     files:
-      - src/up_gpio.v
+      - src/up_simple_vga.v
     file_type: verilogSource
 
   tb_cocotb:
