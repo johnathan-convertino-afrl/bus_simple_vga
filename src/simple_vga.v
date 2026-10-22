@@ -215,14 +215,14 @@ module simple_vga
     end else begin
       r_hscan <= r_hscan + 10'd1;
 
-      if(r_hscan >= H_CLOCK_CYCLES-1)
+      if(r_hscan >= H_CLOCK_CYCLES - 1)
       begin
         r_hscan <= 10'd0;
         r_vscan <= r_vscan + 10'd1;
       end
 
       // offset by one, and in the case of 320 mode, offset by 80 additional verical lines for a 640 x 400 70Hz mode.
-      if(r_vscan >= V_CLOCK_CYCLES - (r_mode_320p[0] ? 81 : 1))
+      if((r_vscan >= V_CLOCK_CYCLES - (r_mode_320p[0] ? 81 : 1)) && (r_hscan >= H_CLOCK_CYCLES - 1))
       begin
         r_vscan <= 10'd0;
       end
