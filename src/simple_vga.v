@@ -192,7 +192,7 @@ module simple_vga
       r_hblank <= 1'b0;
 
       //only in inactive region
-      if((r_vscan < V_BACK_PORCH) || (r_vscan >= V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640))
+      if((r_vscan < V_BACK_PORCH) || (r_vscan >= V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640)))
       begin
         r_vblank <= 1'b1;
       end
@@ -314,6 +314,7 @@ module simple_vga
       begin
       
         r_data_byte_counter <= r_data_byte_counter + 1;
+        r_palette_byte_counter <= r_palette_byte_counter + 1;
 
         case({r_mode_320p[0], r_mode_8bit[0]})
           MODE_VGA_640_16BIT_RGB: //16bit color, 640 pixels
@@ -335,11 +336,6 @@ module simple_vga
             r_palette_addr_valid <= 1'b1;
           end
         endcase
-      end
-      
-      if(r_palette_addr_valid)
-      begin
-        r_palette_byte_counter = r_palette_byte_counter + 1;
       end
 
       if((r_hscan >= H_BACK_PORCH - (2 << r_mode_8bit[0]) - 1) && (r_hscan < H_BACK_PORCH + H_PIXELS_640 - (2 << r_mode_8bit[0]) - 1))
@@ -375,7 +371,7 @@ module simple_vga
       r_vga_b <= 6'd0;
       
       //8 bit mode should be a RAM table lookup that is a updatable pallette from doom.
-      if(r_rd_data_valid || r_palette_data_valid)
+      if((r_mode_8bit[0] ? r_palette_data_valid : r_rd_data_valid))
       begin
         r_vga_r <= (r_mode_8bit[0] ? palette_data[23 -:6] : {r_rd_data[15 -:5], 1'b0});
         r_vga_g <= (r_mode_8bit[0] ? palette_data[15 -:6] :  r_rd_data[10 -:6]);

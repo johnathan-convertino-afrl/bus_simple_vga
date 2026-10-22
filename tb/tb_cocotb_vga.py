@@ -97,20 +97,23 @@ async def vga_8bit_320(dut):
         temp = palette.pop(0)
         palette.append(temp)
 
-    for p in range(0, 256):
-      pixels = bytearray([p] * 64000)
+    pixels = list(range(0, 256))
 
-      while(dut.vga_vsync.value.integer == 1):
-        await RisingEdge(dut.clk)
-        
-        if dut.rd_addr_valid.value.integer:
-          dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
-        
-        if dut.palette_addr_valid.value.integer:
-          dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+    pixels = pixels * 250
+    
+    pixles = bytearray(pixels)
+
+    while(dut.vga_vsync.value.integer == 1):
+      await RisingEdge(dut.clk)
       
-      #sync started, so lets wait till the frame is done
-      await Timer(384, units="us")
+      if dut.rd_addr_valid.value.integer:
+        dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
+      
+      if dut.palette_addr_valid.value.integer:
+        dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+    
+    #sync started, so lets wait till the frame is done
+    await Timer(384, units="us")
       
     # await RisingEdge(dut.clk)
     # dut._log.info(f'FALLING EDGE {p}')
