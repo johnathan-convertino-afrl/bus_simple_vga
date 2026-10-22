@@ -192,19 +192,19 @@ module simple_vga
       r_hblank <= 1'b0;
 
       //only in inactive region
-      if((r_vscan < V_BACK_PORCH) || (r_vscan >= V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640)))
+      if((r_vscan < V_BACK_PORCH + V_SYNC) || (r_vscan >= V_BACK_PORCH + V_SYNC + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640)))
       begin
         r_vblank <= 1'b1;
       end
 
-      if((r_hscan < H_BACK_PORCH - 1) || (r_hscan >= H_BACK_PORCH + H_PIXELS_640 - 1))
+      if((r_hscan < H_BACK_PORCH + H_SYNC - 1) || (r_hscan >= H_BACK_PORCH + H_SYNC + H_PIXELS_640 - 1))
       begin
         r_hblank <= 1'b1;
       end
     end
   end
 
-  //free running counter
+  //free running counter and sync gen
   always @(posedge clk)
   begin
     if(rstn == 1'b0)
@@ -212,47 +212,37 @@ module simple_vga
       //counters
       r_hscan <= 10'd0;
       r_vscan <= 10'd0;
+      r_vga_hsync <= 1'b0;
+      r_vga_vsync <= 1'b0;
     end else begin
       r_hscan <= r_hscan + 10'd1;
+      r_vga_hsync <= 1'b1;
+      r_vga_vsync <= r_vga_vsync;
 
       if(r_hscan >= H_CLOCK_CYCLES - 1)
       begin
-        r_hscan <= 10'd0;
+        r_hscan     <= 10'd0;
+        r_vga_hsync <= 1'b0;
         r_vscan <= r_vscan + 10'd1;
+
+        if(r_vscan >= V_SYNC - 1)
+        begin
+          r_vga_vsync <= 1'b1;
+        end
+
+      end
+
+      // when hscan is done drawing and the backporch and screen trigger sync for the horizontal sync time.
+      if(r_hscan < H_SYNC - 1)
+      begin
+        r_vga_hsync <= 1'b0;
       end
 
       // offset by one, and in the case of 320 mode, offset by 80 additional verical lines for a 640 x 400 70Hz mode.
       if((r_vscan >= V_CLOCK_CYCLES - (r_mode_320p[0] ? 81 : 1)) && (r_hscan >= H_CLOCK_CYCLES - 1))
       begin
         r_vscan <= 10'd0;
-      end
-    end
-  end
-
-  //vga sync gen
-  always @(posedge clk)
-  begin
-    if(rstn == 1'b0)
-    begin
-      r_vga_hsync     <= 1'b1;
-      r_vga_vsync     <= 1'b1;
-    end else begin
-      r_vga_hsync <= 1'b1;
-      r_vga_vsync <= r_vga_vsync;
-
-      if((r_hscan >= (H_BACK_PORCH + H_PIXELS_640 - 1)) && (r_hscan < (H_BACK_PORCH + H_PIXELS_640 + H_SYNC - 1)))
-      begin
-        r_vga_hsync <= 1'b0;
-      end
-      
-      if((r_hscan + r_vscan) == (V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640) + H_CLOCK_CYCLES - 2))
-      begin
         r_vga_vsync <= 1'b0;
-      end
-      
-      if(r_vscan >= (V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640) + V_SYNC))
-      begin
-        r_vga_vsync <= 1'b1;
       end
     end
   end
@@ -262,16 +252,16 @@ module simple_vga
   begin
     if(rstn == 1'b0)
     begin
-      r_rd_addr           <= 18'd0;
-      r_rd_addr_valid     <= 1'b0;
-      r_rd_data_valid     <= 1'b0;
-      r_rd_data           <= 32'd0;
+      r_rd_addr               <= 18'd0;
+      r_rd_addr_valid         <= 1'b0;
+      r_rd_data_valid         <= 1'b0;
+      r_rd_data               <= 32'd0;
       r_data_byte_counter     <= 3'd0;
       r_palette_byte_counter  <= 3'd0;
       r_addr_byte_counter     <= 3'd0;
-      r_palette_addr       <= 8'd0;
-      r_palette_addr_valid <= 1'b0;
-      r_palette_data_valid <= 1'b0;
+      r_palette_addr          <= 8'd0;
+      r_palette_addr_valid    <= 1'b0;
+      r_palette_data_valid    <= 1'b0;
     end else begin
       r_rd_addr       <= r_rd_addr;
       
@@ -283,9 +273,11 @@ module simple_vga
       r_palette_addr_valid <= 1'b0;
       r_palette_addr       <= 8'd0;
       
+      //indicate data is valid one clock cycle behind the address (BRAM access).
       r_rd_data_valid <= r_rd_addr_valid;
       r_palette_data_valid <= r_palette_addr_valid;
       
+      //when read address is valid start incrementing based on the pixel size and bit depth.
       if(r_rd_addr_valid)
       begin
         r_addr_byte_counter <= r_addr_byte_counter + 1;
@@ -310,6 +302,7 @@ module simple_vga
         endcase
       end
 
+      //if the read data is valid, read data for 16bit RGB mode, or read as a palette address for 8bit mode.
       if(r_rd_data_valid)
       begin
       
@@ -338,21 +331,24 @@ module simple_vga
         endcase
       end
 
-      if((r_hscan >= H_BACK_PORCH - (2 << r_mode_8bit[0]) - 1) && (r_hscan < H_BACK_PORCH + H_PIXELS_640 - (2 << r_mode_8bit[0]) - 1))
+      //the read address is valid the needed number of clock cycles. For palette mode we have two more due to the palette look up.
+      if((r_hscan >= H_BACK_PORCH + H_SYNC - (2 << r_mode_8bit[0]) - 1) && (r_hscan < H_BACK_PORCH + H_SYNC + H_PIXELS_640 - (2 << r_mode_8bit[0]) - 1))
       begin
         r_rd_addr_valid <= 1'b1;
       end
 
-      if((r_hscan == H_BACK_PORCH + H_PIXELS_640) && r_mode_320p)
+      //in 320 mode the horizontal lines are doubled, and the value is different for 8bit vs 16bit mode. 16bit mode reads more bytes for the same number of pixels.
+      if((r_hscan == H_BACK_PORCH + H_SYNC + H_PIXELS_640) && r_mode_320p)
       begin
         r_rd_addr <= (r_vscan[0] ? r_rd_addr - (80 << ~r_mode_8bit[0]) : r_rd_addr);
       end
 
-      if((r_vscan < V_BACK_PORCH) || (r_vscan >= V_BACK_PORCH + (r_mode_320p ? V_PIXELS_320*2 : V_PIXELS_640)))
+      //once we are no longer displaying any visible lines, reset the counters.
+      if((r_vscan < V_BACK_PORCH + V_SYNC) || (r_vscan >= V_BACK_PORCH + V_SYNC + (r_mode_320p ? V_PIXELS_320*2 : V_PIXELS_640)))
       begin
-        r_rd_addr       <= 18'd0;
-        r_rd_addr_valid <= 1'b0;
-        r_data_byte_counter   <= 3'd0;
+        r_rd_addr           <= 18'd0;
+        r_rd_addr_valid     <= 1'b0;
+        r_data_byte_counter <= 3'd0;
       end
     end
   end
@@ -373,9 +369,9 @@ module simple_vga
       //8 bit mode should be a RAM table lookup that is a updatable pallette from doom.
       if((r_mode_8bit[0] ? r_palette_data_valid : r_rd_data_valid))
       begin
-        r_vga_r <= (r_mode_8bit[0] ? palette_data[23 -:6] : {r_rd_data[15 -:5], 1'b0});
-        r_vga_g <= (r_mode_8bit[0] ? palette_data[15 -:6] :  r_rd_data[10 -:6]);
-        r_vga_b <= (r_mode_8bit[0] ? palette_data[ 7 -:6] : {r_rd_data[5  -:5], 1'b0});
+        r_vga_r <= (r_mode_8bit[0] ? palette_data[23:18] : {r_rd_data[15:11], 1'b0});
+        r_vga_g <= (r_mode_8bit[0] ? palette_data[15:10] :  r_rd_data[10:5]);
+        r_vga_b <= (r_mode_8bit[0] ? palette_data[ 7: 2] : {r_rd_data[ 4: 0], 1'b0});
       end
     end
   end

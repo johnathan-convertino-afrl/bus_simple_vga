@@ -39,8 +39,28 @@ from cocotb.clock import Clock
 from cocotb.utils import get_sim_time
 from cocotb.triggers import FallingEdge, RisingEdge, Timer, Event, ReadWrite
 from cocotb.binary import BinaryValue
-from PIL import Image
+# from PIL import Image
+import numpy as np
 from PIL import GimpPaletteFile
+from cocotb_vga import VGACapture, VGATiming, VGASignals, Frame
+
+VGA_640x480_60_25Mhz = VGATiming(
+    name="640x480@60",
+    h_active=640, h_front=16, h_sync=96, h_back=48,
+    v_active=480, v_front=10, v_sync=2, v_back=33,
+    hsync_active=0, vsync_active=0,
+    pixel_clock_hz=25_000_000,
+)
+
+VGA_640x400_70_25Mhz = VGATiming(
+    name="640x400@70",
+    h_active=640, h_front=16, h_sync=96, h_back=48,
+    v_active=400, v_front=10, v_sync=2, v_back=33,
+    hsync_active=0, vsync_active=0,
+    pixel_clock_hz=25_000_000,
+)
+
+GEN_IMAGE = None
 
 # Function: random_bool
 # Return a infinte cycle of random bools
@@ -62,6 +82,70 @@ def random_bool():
 def start_clock(dut):
   cocotb.start_soon(Clock(dut.clk, 40, units="ns").start())
 
+# @cocotb.coroutine
+async def gen_pixel_data_8bit_320(dut):
+  global GEN_IMAGE
+
+  vline  = 0
+  hpixel = 0
+
+  palette = None
+  with open("VGA_Palette.gpl", "rb") as fp:
+    palette = bytearray(GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0])
+    # no idea the 1st 3 byte element looks to be the last one, so move it.
+    # for i in range(0, 3):
+    #   temp = palette.pop(0)
+    #   palette.append(temp)
+
+  pixels = list(range(0, 256))
+
+  pixels = pixels * 250
+
+  pixles = bytearray(pixels)
+
+  # temp = np.array([640, 400, 3])
+  temp = np.zeros((400, 640, 3), np.uint8)
+  #
+  for i, p in enumerate(pixels):
+    if(i%320 == 0 and i != 0):
+      hpixel = 0
+      vline  = vline + 1
+
+    # print(f'DATA: {palette[p*3:p*3+3]} {p} {hpixel} {vline}')
+    # temp[vline][hpixel*2]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+    # temp[vline][hpixel*2+1] = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+
+    temp[vline][hpixel*2]  = np.array([palette[p*3], palette[p*3+1], palette[p*3+2]], dtype=np.uint8)
+    temp[vline][hpixel*2+1] = np.array([palette[p*3], palette[p*3+1], palette[p*3+2]], dtype=np.uint8)
+
+    hpixel = hpixel + 1
+
+  # print(f'WIDTH: {temp.shape[1]} HEIGHT: {temp.shape[0]}')
+
+  GEN_IMAGE = Frame(temp, index=0)
+
+
+  print(GEN_IMAGE.data[1][0])
+
+  while(True):
+    await RisingEdge(dut.clk)
+
+    if dut.rd_addr_valid.value.integer:
+      dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
+
+    if dut.palette_addr_valid.value.integer:
+      dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+
+# Function: start_gen_pixel_data_8bit_320
+# Generate pixel data for 320 modes
+#
+# Parameters:
+#   dut - Device under test passed from cocotb test function
+def start_gen_pixel_data_8bit_320(dut):
+  temp = gen_pixel_data_8bit_320(dut)
+  cocotb.start_soon(temp)
+  return temp
+
 # Function: reset_dut
 # Cocotb coroutine for resets, used with await to make sure system is reset.
 async def reset_dut(dut):
@@ -79,7 +163,7 @@ async def reset_dut(dut):
 @cocotb.test()
 async def vga_8bit_320(dut):
 
-    palette = None
+    SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
 
     start_clock(dut)
 
@@ -90,30 +174,23 @@ async def vga_8bit_320(dut):
 
     await reset_dut(dut)
 
-    with open("VGA_Palette.gpl", "rb") as fp:
-      palette = bytearray(GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0])
-      # no idea the 1st 3 byte element looks to be the last one, so move it.
-      for i in range(0, 3):
-        temp = palette.pop(0)
-        palette.append(temp)
+    start_gen_pixel_data_8bit_320(dut)
 
-    pixels = list(range(0, 256))
+    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200")
 
-    pixels = pixels * 250
-    
-    pixles = bytearray(pixels)
+    vga_cap.start()
 
-    while(dut.vga_vsync.value.integer == 1):
-      await RisingEdge(dut.clk)
-      
-      if dut.rd_addr_valid.value.integer:
-        dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
-      
-      if dut.palette_addr_valid.value.integer:
-        dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
-    
+    frames = await vga_cap.wait_for_frames(1)
+
+    vga_cap.save_gif()
+
+    # vga_cap.stop()
+
+    print(frames[0].data[1][0])
+
+    # frames[0].assert_matches(GEN_IMAGE, tolerance = 1)
     #sync started, so lets wait till the frame is done
-    await Timer(384, units="us")
+    # await Timer(384, units="us")
       
     # await RisingEdge(dut.clk)
     # dut._log.info(f'FALLING EDGE {p}')
