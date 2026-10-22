@@ -115,17 +115,17 @@ async def gen_pixel_data_8bit_320(dut):
     # temp[vline][hpixel*2]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
     # temp[vline][hpixel*2+1] = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
 
-    temp[vline][hpixel*2]  = np.array([palette[p*3], palette[p*3+1], palette[p*3+2]], dtype=np.uint8)
-    temp[vline][hpixel*2+1] = np.array([palette[p*3], palette[p*3+1], palette[p*3+2]], dtype=np.uint8)
+    temp[vline*2][hpixel*2]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+    temp[vline*2][hpixel*2+1] = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+
+    temp[vline*2+1][hpixel*2]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+    temp[vline*2+1][hpixel*2+1] = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
 
     hpixel = hpixel + 1
 
   # print(f'WIDTH: {temp.shape[1]} HEIGHT: {temp.shape[0]}')
 
   GEN_IMAGE = Frame(temp, index=0)
-
-
-  print(GEN_IMAGE.data[1][0])
 
   while(True):
     await RisingEdge(dut.clk)
@@ -186,9 +186,7 @@ async def vga_8bit_320(dut):
 
     # vga_cap.stop()
 
-    print(frames[0].data[1][0])
-
-    # frames[0].assert_matches(GEN_IMAGE, tolerance = 1)
+    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
     #sync started, so lets wait till the frame is done
     # await Timer(384, units="us")
       
