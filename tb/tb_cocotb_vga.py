@@ -42,7 +42,7 @@ from cocotb.binary import BinaryValue
 # from PIL import Image
 import numpy as np
 from PIL import GimpPaletteFile
-from cocotb_vga import VGACapture, VGATiming, VGASignals, Frame
+from cocotbext.vga import VGACapture, VGATiming, VGASignals, Frame
 
 VGA_640x480_60_25Mhz = VGATiming(
     name="640x480@60",
@@ -146,6 +146,60 @@ def start_gen_pixel_data_8bit_320(dut):
   cocotb.start_soon(temp)
   return temp
 
+# @cocotb.coroutine
+async def gen_pixel_data_16bit_320(dut):
+  global GEN_IMAGE
+
+  vline  = 0
+  hpixel = 0
+  
+  hpixel_tcount = 0
+  vline_tcount = 0
+
+  pixels = []
+  
+  pixels = list(range(0, 65536))
+  
+  temp = np.zeros((400, 640, 3), np.uint8)
+
+  for i in range(0, 64000, 1):
+    
+    if(hpixel == 320):
+      hpixel = 0
+      vline  = vline + 1
+
+    temp[vline*2][hpixel*2]  = np.array([(pixels[i] >> 8) & 0xF8, (pixels[i] >> 3) & 0xFC, (pixels[i] << 3) & 0xF8], dtype=np.uint8)
+    temp[vline*2][hpixel*2+1] = np.array([(pixels[i] >> 8) & 0xF8, (pixels[i] >> 3) & 0xFC, (pixels[i] << 3) & 0xF8], dtype=np.uint8)
+
+    temp[vline*2+1][hpixel*2]  = np.array([(pixels[i] >> 8) & 0xF8, (pixels[i] >> 3) & 0xFC, (pixels[i] << 3) & 0xF8], dtype=np.uint8)
+    temp[vline*2+1][hpixel*2+1] = np.array([(pixels[i] >> 8) & 0xF8, (pixels[i] >> 3) & 0xFC, (pixels[i] << 3) & 0xF8], dtype=np.uint8)
+
+    hpixel = hpixel + 1
+
+
+  # print(f'WIDTH: {temp.shape[1]} HEIGHT: {temp.shape[0]}')
+
+  GEN_IMAGE = Frame(temp, index=0)
+
+  while(True):
+    await RisingEdge(dut.clk)
+
+    if dut.rd_addr_valid.value.integer:
+      dut.rd_data.value = pixels[dut.rd_addr.value.integer*2+1] << 16 | pixels[dut.rd_addr.value.integer*2]
+
+    if dut.palette_addr_valid.value.integer:
+      dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+
+# Function: start_gen_pixel_data_16bit_320
+# Generate 16bit pixel data for 320 modes
+#
+# Parameters:
+#   dut - Device under test passed from cocotb test function
+def start_gen_pixel_data_16bit_320(dut):
+  temp = gen_pixel_data_16bit_320(dut)
+  cocotb.start_soon(temp)
+  return temp
+
 # Function: reset_dut
 # Cocotb coroutine for resets, used with await to make sure system is reset.
 async def reset_dut(dut):
@@ -176,7 +230,7 @@ async def vga_8bit_320(dut):
 
     start_gen_pixel_data_8bit_320(dut)
 
-    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200")
+    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200_8bit")
 
     vga_cap.start()
 
@@ -187,21 +241,40 @@ async def vga_8bit_320(dut):
     # vga_cap.stop()
 
     frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
-    #sync started, so lets wait till the frame is done
-    # await Timer(384, units="us")
-      
-    # await RisingEdge(dut.clk)
-    # dut._log.info(f'FALLING EDGE {p}')
-    # p = p + 1
 
-      # while(dut.vblank.value.integer == 0):
-        # await RisingEdge(dut.clk)
-        # assert dut.rd_addr_valid.value.integer == 1, "RD ADDR IS NOT VALID"
-        # dut.rd_data.value = pixels[dut.rd_addr.value.integer]
-        # if dut.palette_addr_valid.value.integer:
-        #   dut.palette_data.value = palette[dut.pallette_addr.value.integer]
-        # print(f'{palette[i*3:i*3+3].hex()} {pixels[i]} {i}')
-        # dut.palette_data.value =
+# Function: vga_16bit_320
+# Coroutine that is identified as a test routine. Output VGA using
+# palette and 320x200 line doubled image at 70Hz refresh.
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def vga_16bit_320(dut):
+
+    SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
+
+    start_clock(dut)
+
+    dut.mode_8bit.value = 0
+    dut.mode_320p.value = 1
+    dut.palette_data.value = 0
+    dut.rd_data.value = 0
+
+    await reset_dut(dut)
+
+    start_gen_pixel_data_16bit_320(dut)
+
+    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200_16bit")
+
+    vga_cap.start()
+
+    frames = await vga_cap.wait_for_frames(1)
+
+    vga_cap.save_gif()
+
+    # vga_cap.stop()
+
+    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # # Function: in_reset
 # # Coroutine that is identified as a test routine. This routine tests if device stays

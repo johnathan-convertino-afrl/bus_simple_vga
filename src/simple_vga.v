@@ -110,6 +110,8 @@ module simple_vga
   localparam MODE_VGA_320_8BIT_PRGB = 2'b11; // 13h, 70Hz
 
   //pixel read registers
+  //ir is input register, meaning its associated with a input signal
+  reg           ir_rd_data_valid; //timed to show rd_data is valid.
   reg   [17:0]  r_rd_addr;
   reg           r_rd_addr_valid;
   reg           r_rd_data_valid;
@@ -152,7 +154,7 @@ module simple_vga
   assign vga_vsync          = r_vga_vsync;
   assign vblank             = r_vblank;
   assign hblank             = r_hblank;
-  assign data_read_active   = r_palette_addr_valid | r_rd_addr_valid | r_rd_data_valid | r_palette_data_valid;
+  assign data_read_active   = r_palette_addr_valid | r_rd_addr_valid | ir_rd_data_valid | r_palette_data_valid;
 
   //clock domain crossing for control signals
   always @(posedge clk)
@@ -254,7 +256,6 @@ module simple_vga
     begin
       r_rd_addr               <= 18'd0;
       r_rd_addr_valid         <= 1'b0;
-      r_rd_data_valid         <= 1'b0;
       r_rd_data               <= 32'd0;
       r_data_byte_counter     <= 3'd0;
       r_palette_byte_counter  <= 3'd0;
@@ -262,6 +263,8 @@ module simple_vga
       r_palette_addr          <= 8'd0;
       r_palette_addr_valid    <= 1'b0;
       r_palette_data_valid    <= 1'b0;
+      r_rd_data_valid         <= 1'b0;
+      ir_rd_data_valid        <= 1'b0;
     end else begin
       r_rd_addr       <= r_rd_addr;
       
@@ -274,8 +277,9 @@ module simple_vga
       r_palette_addr       <= 8'd0;
       
       //indicate data is valid one clock cycle behind the address (BRAM access).
-      r_rd_data_valid <= r_rd_addr_valid;
-      r_palette_data_valid <= r_palette_addr_valid;
+      ir_rd_data_valid      <= r_rd_addr_valid;
+      r_rd_data_valid       <= ir_rd_data_valid;
+      r_palette_data_valid  <= r_palette_addr_valid;
       
       //when read address is valid start incrementing based on the pixel size and bit depth.
       if(r_rd_addr_valid)
@@ -303,7 +307,7 @@ module simple_vga
       end
 
       //if the read data is valid, read data for 16bit RGB mode, or read as a palette address for 8bit mode.
-      if(r_rd_data_valid)
+      if(ir_rd_data_valid)
       begin
       
         r_data_byte_counter <= r_data_byte_counter + 1;
@@ -332,7 +336,7 @@ module simple_vga
       end
 
       //the read address is valid the needed number of clock cycles. For palette mode we have two more due to the palette look up.
-      if((r_hscan >= H_BACK_PORCH + H_SYNC - (2 << r_mode_8bit[0]) - 1) && (r_hscan < H_BACK_PORCH + H_SYNC + H_PIXELS_640 - (2 << r_mode_8bit[0]) - 1))
+      if((r_hscan >= H_BACK_PORCH + H_SYNC - 4 - r_mode_8bit[0]) && (r_hscan < H_BACK_PORCH + H_SYNC + H_PIXELS_640 - 4 - r_mode_8bit[0]))
       begin
         r_rd_addr_valid <= 1'b1;
       end
