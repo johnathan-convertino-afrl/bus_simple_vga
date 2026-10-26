@@ -251,6 +251,65 @@ def start_gen_pixel_data_16bit_640(dut):
   cocotb.start_soon(temp)
   return temp
 
+# @cocotb.coroutine
+async def gen_pixel_data_8bit_640(dut):
+  global GEN_IMAGE
+
+  vline  = 0
+  hpixel = 0
+
+  palette = None
+  with open("VGA_Palette.gpl", "rb") as fp:
+    palette = bytearray(GimpPaletteFile.GimpPaletteFile(fp).getpalette()[0])
+    # no idea the 1st 3 byte element looks to be the last one, so move it.
+    # for i in range(0, 3):
+    #   temp = palette.pop(0)
+    #   palette.append(temp)
+
+  pixels = list(range(0, 256))
+
+  pixels = pixels * 1200
+
+  pixles = bytearray(pixels)
+
+  temp = np.zeros((480, 640, 3), np.uint8)
+  #
+  for i, p in enumerate(pixels):
+    if(i%640 == 0 and i != 0):
+      hpixel = 0
+      vline  = vline + 1
+
+    # print(f'DATA: {palette[p*3:p*3+3]} {p} {hpixel} {vline}')
+    # temp[vline][hpixel*2]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+    # temp[vline][hpixel*2+1] = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+
+    temp[vline][hpixel]  = np.array([palette[p*3] & 0xFC, palette[p*3+1] & 0xFC, palette[p*3+2] & 0xFC], dtype=np.uint8)
+
+    hpixel = hpixel + 1
+
+  # print(f'WIDTH: {temp.shape[1]} HEIGHT: {temp.shape[0]}')
+
+  GEN_IMAGE = Frame(temp, index=0)
+
+  while(True):
+    await RisingEdge(dut.clk)
+
+    if dut.rd_addr_valid.value.integer:
+      dut.rd_data.value = int.from_bytes(pixels[dut.rd_addr.value.integer*4:dut.rd_addr.value.integer*4+4], "little")
+
+    if dut.palette_addr_valid.value.integer:
+      dut.palette_data.value = int.from_bytes(palette[dut.palette_addr.value.integer*3:dut.palette_addr.value.integer*3+3], "big")
+
+# Function: start_gen_pixel_data_8bit_640
+# Generate pixel data for 640 modes
+#
+# Parameters:
+#   dut - Device under test passed from cocotb test function
+def start_gen_pixel_data_8bit_640(dut):
+  temp = gen_pixel_data_8bit_640(dut)
+  cocotb.start_soon(temp)
+  return temp
+
 # Function: reset_dut
 # Cocotb coroutine for resets, used with await to make sure system is reset.
 async def reset_dut(dut):
@@ -361,36 +420,70 @@ async def vga_16bit_640(dut):
 
     frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
 
-# # Function: in_reset
-# # Coroutine that is identified as a test routine. This routine tests if device stays
-# # in unready state when in reset.
-# #
-# # Parameters:
-# #   dut - Device under test passed from cocotb.
-# @cocotb.test()
-# async def in_reset(dut):
-# 
-#     start_clock(dut)
-# 
-#     dut.rstn.value = 0
-# 
-#     await Timer(1000, units="ns")
-# 
-#     assert dut.vblank.value.integer == 0, "vblank is 1!"
-#     assert dut.hblank.value.integer == 0, "hblank is 1!"
-# 
-# # Function: no_clock
-# # Coroutine that is identified as a test routine. This routine tests if no ready when clock is lost
-# # and device is left in reset.
-# #
-# # Parameters:
-# #   dut - Device under test passed from cocotb.
-# @cocotb.test()
-# async def no_clock(dut):
-# 
-#     dut.rstn.value = 0
-# 
-#     await Timer(1000, units="ns")
-# 
-#     assert dut.vblank.value.integer == 0, "vblank is 1!"
-#     assert dut.hblank.value.integer == 0, "hblank is 1!"
+# Function: vga_8bit_640
+# Coroutine that is identified as a test routine. Output VGA using
+# palette and 640x480 line doubled image at 70Hz refresh.
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def vga_8bit_640(dut):
+
+    SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
+
+    start_clock(dut)
+
+    dut.mode_8bit.value = 1
+    dut.mode_320p.value = 0
+    dut.palette_data.value = 0
+    dut.rd_data.value = 0
+
+    await reset_dut(dut)
+
+    start_gen_pixel_data_8bit_640(dut)
+
+    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x480_60_25Mhz, out_dir="frame_cap", name="640x480_8bit")
+
+    vga_cap.start()
+
+    frames = await vga_cap.wait_for_frames(1)
+
+    vga_cap.save_gif()
+
+    # vga_cap.stop()
+
+    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+
+# Function: in_reset
+# Coroutine that is identified as a test routine. This routine tests if device stays
+# in unready state when in reset.
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def in_reset(dut):
+
+    start_clock(dut)
+
+    dut.rstn.value = 0
+
+    await Timer(1000, units="ns")
+
+    assert dut.vblank.value.integer == 0, "vblank is 1!"
+    assert dut.hblank.value.integer == 0, "hblank is 1!"
+
+# Function: no_clock
+# Coroutine that is identified as a test routine. This routine tests if no ready when clock is lost
+# and device is left in reset.
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def no_clock(dut):
+
+    dut.rstn.value = 0
+
+    await Timer(1000, units="ns")
+
+    assert dut.vblank.value.integer == 0, "vblank is 1!"
+    assert dut.hblank.value.integer == 0, "hblank is 1!"
