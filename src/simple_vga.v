@@ -310,13 +310,14 @@ module simple_vga
       if(ir_rd_data_valid)
       begin
       
-        r_data_byte_counter <= r_data_byte_counter + 1;
         r_palette_byte_counter <= r_palette_byte_counter + 1;
+        
+        r_data_byte_counter <= r_data_byte_counter + 1;
 
         case({r_mode_320p[0], r_mode_8bit[0]})
           MODE_VGA_640_16BIT_RGB: //16bit color, 640 pixels
           begin
-            r_rd_data <= (r_data_byte_counter[0] ? rd_data : {16'h0000, rd_data[31:16]});
+            r_rd_data <= (r_data_byte_counter[0] ? {16'h0000, rd_data[31:16]} : rd_data);
           end
           MODE_VGA_320_16BIT_RGB: //16bit color, 320 pixels (strech to 640)
           begin
