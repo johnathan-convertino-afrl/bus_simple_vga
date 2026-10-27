@@ -17,6 +17,7 @@ filesets:
   dep:
     depend:
       - AFRL:utility:helper:1.0.0
+      - AFRL:ram:dc_block_ram:1.0.0
     
 targets:
   default: &default
@@ -44,19 +45,3 @@ targets:
       vcs_options: [-timescale=1ns/1ns]
     filesets_append: [tb_cocotb]
     toplevel: tb_cocotb
-    parameters:
-      - ADDRESS_WIDTH
-      - BUS_WIDTH
-
-parameters:
-  ADDRESS_WIDTH:
-    datatype    : int
-    default     : 32
-    description : number of bits for address bus
-    paramtype   : vlogparam
-
-  BUS_WIDTH:
-    datatype    : int
-    default     : 4
-    description : number of bytes for data bus
-    paramtype   : vlogparam
