@@ -59,7 +59,8 @@
  *   vga_hsync          - VGA Horizontal Sync.
  *   vga_vsync          - VGA Veritcal Sync.
  *   mode_8bit          - Active high to enable 8 bit mode.
- *   mode_320p           - Active high to enable pixel doubling mode.
+ *   mode_320p          - Active high to enable pixel doubling mode.
+ *   enabled            - Active high to enable rd_data for pixesl, other wise 000 (black) will be output from vga r,g,b.
  *   vblank             - Active high to indicate Vertical front, back porch, and sync (display of actual pixel data and requests inactive.)
  *   hblank             - Active high to indicate Horizontal front, back porch, and sync.
  *   data_read_active   - Active high to indicate palette or read for data is active from its associated buffer.
@@ -81,6 +82,7 @@ module simple_vga
     output          vga_vsync,
     input           mode_8bit,
     input           mode_320p,
+    input           enabled,
     output          vblank,
     output          hblank,
     output          data_read_active
@@ -139,8 +141,9 @@ module simple_vga
   reg   [ 2:0]  r_addr_byte_counter;
 
   // clock domain crossing if control signals come from a different clock domain.
-  reg   [ 1:0]  r_mode_8bit;
-  reg   [ 1:0]  r_mode_320p;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]  r_mode_8bit;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]  r_mode_320p;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]  r_enabled;
 
   //output signals assigned from registers.
   assign rd_addr            = r_rd_addr;
@@ -163,12 +166,16 @@ module simple_vga
     begin
       r_mode_8bit <= 2'b00;
       r_mode_320p <= 2'b00;
+      r_enabled   <= 2'b00;
     end else begin
       r_mode_8bit[0] <= r_mode_8bit[0];
       r_mode_8bit[1] <= r_mode_8bit[1];
 
       r_mode_320p[0] <= r_mode_320p[0];
       r_mode_320p[1] <= r_mode_320p[1];
+
+      r_enabled[0]   <= r_enabled[0];
+      r_enabled[1]   <= r_enabled[1];
 
       //only update in inactive region
       if((r_vscan < V_BACK_PORCH) || (r_vscan >= V_BACK_PORCH + (r_mode_320p[0] ? V_PIXELS_320*2 : V_PIXELS_640)))
@@ -178,6 +185,9 @@ module simple_vga
 
         r_mode_320p[1] <= mode_320p;
         r_mode_320p[0] <= r_mode_320p[1];
+
+        r_enabled[1]   <= enabled;
+        r_enabled[0]   <= r_enabled[1];
       end
     end
   end
@@ -372,7 +382,7 @@ module simple_vga
       r_vga_b <= 6'd0;
       
       //8 bit mode should be a RAM table lookup that is a updatable pallette from doom.
-      if((r_mode_8bit[0] ? r_palette_data_valid : r_rd_data_valid))
+      if((r_mode_8bit[0] ? r_palette_data_valid : r_rd_data_valid) && r_enabled[0])
       begin
         r_vga_r <= (r_mode_8bit[0] ? palette_data[23:18] : {r_rd_data[15:11], 1'b0});
         r_vga_g <= (r_mode_8bit[0] ? palette_data[15:10] :  r_rd_data[10:5]);

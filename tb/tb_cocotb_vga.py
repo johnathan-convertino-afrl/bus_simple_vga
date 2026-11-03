@@ -310,6 +310,43 @@ def start_gen_pixel_data_8bit_640(dut):
   cocotb.start_soon(temp)
   return temp
 
+# Function: start_gen_pixel_data_16bit_640
+# Generate 16bit pixel data for 640 modes
+#
+# Parameters:
+#   dut - Device under test passed from cocotb test function
+def start_gen_pixel_data_16bit_640(dut):
+  temp = gen_pixel_data_16bit_640(dut)
+  cocotb.start_soon(temp)
+  return temp
+
+# @cocotb.coroutine
+async def gen_pixel_data_disabled(dut):
+  global GEN_IMAGE
+
+  temp = np.zeros((480, 640, 3), np.uint8)
+
+  GEN_IMAGE = Frame(temp, index=0)
+
+  while(True):
+    await RisingEdge(dut.clk)
+
+    if dut.rd_addr_valid.value.integer:
+      dut.rd_data.value = 1
+
+    if dut.palette_addr_valid.value.integer:
+      dut.palette_data.value = 255
+
+# Function: start_gen_pixel_data_8bit_640
+# Generate pixel data for 640 modes
+#
+# Parameters:
+#   dut - Device under test passed from cocotb test function
+def start_gen_pixel_data_disabled(dut):
+  temp = gen_pixel_data_disabled(dut)
+  cocotb.start_soon(temp)
+  return temp
+
 # Function: reset_dut
 # Cocotb coroutine for resets, used with await to make sure system is reset.
 async def reset_dut(dut):
@@ -333,6 +370,7 @@ async def vga_8bit_320(dut):
 
     dut.mode_8bit.value = 1
     dut.mode_320p.value = 1
+    dut.enabled.value = 1
     dut.palette_data.value = 0
     dut.rd_data.value = 0
 
@@ -367,6 +405,7 @@ async def vga_16bit_320(dut):
 
     dut.mode_8bit.value = 0
     dut.mode_320p.value = 1
+    dut.enabled.value = 1
     dut.palette_data.value = 0
     dut.rd_data.value = 0
 
@@ -401,6 +440,7 @@ async def vga_16bit_640(dut):
 
     dut.mode_8bit.value = 0
     dut.mode_320p.value = 0
+    dut.enabled.value = 1
     dut.palette_data.value = 0
     dut.rd_data.value = 0
 
@@ -435,6 +475,7 @@ async def vga_8bit_640(dut):
 
     dut.mode_8bit.value = 1
     dut.mode_320p.value = 0
+    dut.enabled.value = 1
     dut.palette_data.value = 0
     dut.rd_data.value = 0
 
@@ -443,6 +484,41 @@ async def vga_8bit_640(dut):
     start_gen_pixel_data_8bit_640(dut)
 
     vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x480_60_25Mhz, out_dir="frame_cap", name="640x480_8bit")
+
+    vga_cap.start()
+
+    frames = await vga_cap.wait_for_frames(1)
+
+    vga_cap.save_gif()
+
+    # vga_cap.stop()
+
+    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+
+# Function: vga_disabled
+# Coroutine that is identified as a test routine. Output VGA using
+# palette and 640x480 line doubled image at 70Hz refresh.
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def vga_disabled(dut):
+
+    SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
+
+    start_clock(dut)
+
+    dut.mode_8bit.value = 1
+    dut.mode_320p.value = 0
+    dut.enabled.value = 0
+    dut.palette_data.value = 0
+    dut.rd_data.value = 0
+
+    await reset_dut(dut)
+
+    start_gen_pixel_data_disabled(dut)
+
+    vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x480_60_25Mhz, out_dir="frame_cap", name="640x480_8bit_blank")
 
     vga_cap.start()
 

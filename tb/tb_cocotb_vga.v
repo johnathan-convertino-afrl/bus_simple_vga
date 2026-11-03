@@ -77,6 +77,7 @@ module tb_cocotb
     output          vga_vsync,
     input           mode_8bit,
     input           mode_320p,
+    input           enabled,
     output          vblank,
     output          hblank,
     output          data_read_active
@@ -114,6 +115,7 @@ module tb_cocotb
     .vga_vsync(vga_vsync),
     .mode_8bit(mode_8bit),
     .mode_320p(mode_320p),
+    .enabled(enabled),
     .vblank(vblank),
     .hblank(hblank),
     .data_read_active(data_read_active)
