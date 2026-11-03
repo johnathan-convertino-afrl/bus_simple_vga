@@ -150,6 +150,13 @@ module up_simple_vga
   // State: TRANSFER
   // In this state core will transfer data from the rdata bus.
   localparam TRANSFER = 3'd0;
+  
+  //modes
+  // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
+  localparam MODE_VGA_640_16BIT_RGB = 2'b00; // 60Hz
+  localparam MODE_VGA_320_16BIT_RGB = 2'b10; // 70Hz
+  localparam MODE_VGA_640_8BIT_PRGB = 2'b01; // 60Hz
+  localparam MODE_VGA_320_8BIT_PRGB = 2'b11; // 13h, 70Hz
 
   //state machine register for transfers.
   reg                       r_state;
@@ -176,7 +183,9 @@ module up_simple_vga
   reg   [ 4:0]    r_control_reg;
   // sync reg between clk and vga_clk domains. (vga to clk).
   (* ASYNC_REG = "TRUE" *) reg   [ 3:0]    r_status_reg_sync[1:0];
+  //aclk to dma
   (* ASYNC_REG = "TRUE" *) reg   [11:0]    r_base_address_sync[1:0];
+  (* ASYNC_REG = "TRUE" *) reg   [ 4:0]    r_control_reg_sync[1:0];
 
   //flag registers
   reg             r_palette_valid;
@@ -335,8 +344,10 @@ module up_simple_vga
   begin
     if(s_axi_dma_vga_arstn == 1'b0)
     begin
-      r_base_address_sync[0] <= 12'd0;
-      r_base_address_sync[1] <= 12'd0;
+      r_base_address_sync[0]  <= 12'd0;
+      r_base_address_sync[1]  <= 12'd0;
+      r_control_reg_sync[0]   <= 5'd0;
+      r_control_reg_sync[1]   <= 5'd0;
       
       r_state           <= IDLE;
       r_page            <= 6'd0;
@@ -357,6 +368,9 @@ module up_simple_vga
       
       r_base_address_sync[1] <= r_base_address;
       r_base_address_sync[0] <= r_base_address_sync[1];
+      
+      r_control_reg_sync[1] <= r_control_reg;
+      r_control_reg_sync[0] <= r_control_reg_sync[1];
 
       if(s_axi_dma_vga_arready)
       begin
@@ -366,24 +380,22 @@ module up_simple_vga
 
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
+      
+      r_page <= r_page;
+      r_addr_start <= r_addr_start;
 
       case(r_state)
         IDLE:
         begin
-          if(CONDITION)
+          //fill rollover case is broken, need to fix this.
+          if((w_vga_addr[13:0] - r_addr_start) >= 14'd8192)
           begin
             r_vga_araddr  <= {r_base_address_sync, r_page, r_addr_start};
             r_vga_arvaild <= 1'b1;
             r_vga_rready  <= 1'b1;
-            
+
             r_addr_start  <= r_addr_start + 14'd1024;
             
-            if(r_addr_start >= 16384)
-            begin
-              r_addr_start <= 14'd0;
-              r_page <= r_page + 6'd1;
-            end
-
             r_state <= TRANSFER;
           end
         end
@@ -395,6 +407,50 @@ module up_simple_vga
           begin
             r_state       <= IDLE;
             r_vga_rready  <= 1'b0;
+            
+            //based on mode, change the r_addr_start and r_page to 0 if we are complete.
+            case(r_control_reg_sync[MODE_320P:MODE_8BIT])
+              MODE_VGA_640_16BIT_RGB:
+              begin
+                if(r_addr_start == 14'd0)
+                begin
+                  r_page <= r_page + 6'd1;
+                  
+                  if(r_page >= 6'd9)
+                  begin
+                    r_page <= 6'd0;
+                  end
+                end
+              end
+              MODE_VGA_320_16BIT_RGB:
+              begin
+                if(r_addr_start == 14'd0)
+                begin
+                  r_page <= r_page + 6'd1;
+                  
+                  if(r_page >= 6'd1)
+                  begin
+                    r_page <= 6'd0;
+                  end
+                end
+              end
+              MODE_VGA_640_8BIT_PRGB:
+              begin
+                if(r_addr_start == 14'd0)
+                begin
+                  r_page <= r_page + 6'd1;
+                  
+                  if(r_page >= 6'd4)
+                  begin
+                    r_page <= 6'd0;
+                  end
+                end
+              end
+              MODE_VGA_320_8BIT_PRGB:
+              begin
+                r_page <= 6'd0;
+              end
+            endcase
           end
 
           if(s_axi_dma_vga_rvalid)
@@ -403,6 +459,7 @@ module up_simple_vga
             r_vga_data        <= s_axi_dma_vga_rdata;
             r_vga_addr_valid  <= 1'b1;
           end
+          
         end
       endcase
     end

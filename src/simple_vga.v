@@ -105,7 +105,7 @@ module simple_vga
   localparam V_CLOCK_CYCLES = 525;
 
   //modes
-  // 0th bit is 8bit mode active, 1th bit is 320 mode active. (both active is 13H).
+  // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
   localparam MODE_VGA_640_16BIT_RGB = 2'b00; // 60Hz
   localparam MODE_VGA_320_16BIT_RGB = 2'b10; // 70Hz
   localparam MODE_VGA_640_8BIT_PRGB = 2'b01; // 60Hz
