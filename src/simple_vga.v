@@ -381,7 +381,7 @@ module simple_vga
       r_vga_g <= 6'd0;
       r_vga_b <= 6'd0;
       
-      //8 bit mode should be a RAM table lookup that is a updatable pallette from doom.
+      //8 bit mode should be a RAM table lookup that is a updatable palette from doom.
       if((r_mode_8bit[0] ? r_palette_data_valid : r_rd_data_valid) && r_enabled[0])
       begin
         r_vga_r <= (r_mode_8bit[0] ? palette_data[23:18] : {r_rd_data[15:11], 1'b0});

@@ -139,17 +139,25 @@ module up_simple_vga
    localparam BLANK_OUTPUT_ENABLE = 4;
 
   // Group: States
-  // Core has 2 states.
+  // Core has 4 states.
   //
-  //  <IDLE>       - d0
-  //  <TRANSFER>   - d1
+  //  <IDLE>       - d3
+  //  <ADDR_WAIT>  - d2
+  //  <TRANSFER>   - d0
+  //  <ERROR>      - d1
 
   // State: IDLE
   // In this state core will wait for the buffer to be ready for a full 16KB read of data.
-  localparam IDLE     = 3'd1;
+  localparam IDLE       = 2'd3;
+  // State: ADDR_WAIT
+  // In this state core will wait for the read address to be accepted.
+  localparam ADDR_WAIT  = 2'd2;
   // State: TRANSFER
   // In this state core will transfer data from the rdata bus.
-  localparam TRANSFER = 3'd0;
+  localparam TRANSFER   = 2'd0;
+  // State: ERROR
+  // In this state core is in a error state, should not be reached.
+  localparam ERROR      = 2'd1;
   
   //modes
   // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
@@ -159,7 +167,7 @@ module up_simple_vga
   localparam MODE_VGA_320_8BIT_PRGB = 2'b11; // 13h, 70Hz
 
   //state machine register for transfers.
-  reg                       r_state;
+  reg  [ 1:0]               r_state;
 
   //up registers
   reg                       r_up_rack;
@@ -372,96 +380,113 @@ module up_simple_vga
       r_control_reg_sync[1] <= r_control_reg;
       r_control_reg_sync[0] <= r_control_reg_sync[1];
 
-      if(s_axi_dma_vga_arready)
-      begin
-        r_vga_araddr  <= 32'd0;
-        r_vga_arvalid <= 1'b0;
-      end
-
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
       
       r_page <= r_page;
       r_addr_start <= r_addr_start;
 
-      case(r_state)
-        IDLE:
-        begin
-          //fill rollover case is broken, need to fix this.
-          if((w_vga_addr[13:0] - r_addr_start) >= 14'd8192)
+      if(r_control_reg_sync[BLANK_OUTPUT_ENABLE])
+      begin
+        r_addr_start  <= 14'd0;
+        r_page        <= 6'd0;
+        r_state       <= IDLE;
+      end else begin
+        case(r_state)
+          IDLE:
           begin
-            r_vga_araddr  <= {r_base_address_sync, r_page, r_addr_start};
-            r_vga_arvaild <= 1'b1;
-            r_vga_rready  <= 1'b1;
+            //fill rollover case is broken, need to fix this.
+            if((w_vga_addr[13:0] - r_addr_start) >= 14'd8192)
+            begin
+              r_vga_araddr  <= {r_base_address_sync, r_page, r_addr_start};
+              r_vga_arvaild <= 1'b1;
+              r_vga_rready  <= 1'b0;
 
-            r_addr_start  <= r_addr_start + 14'd1024;
-            
-            r_state <= TRANSFER;
+              r_addr_start  <= r_addr_start + 14'd1024;
+              
+              r_state <= ADDR_WAIT;
+            end
           end
-        end
-        TRANSFER:
-        begin
-          r_vga_rready <= 1'b1;
+          ADDR_WAIT:
+          begin
+            if(s_axi_dma_vga_arready)
+            begin
+              r_vga_araddr  <= 32'd0;
+              r_vga_arvalid <= 1'b0;
+              r_vga_rready  <= 1'b1;
+              
+              r_state <= TRANSFER;
+            end
+          end
+          TRANSFER:
+          begin
+            r_vga_rready <= 1'b1;
 
-          if(s_axi_dma_vga_rlast)
+            if(s_axi_dma_vga_rlast)
+            begin
+              r_state       <= IDLE;
+              r_vga_rready  <= 1'b0;
+              
+              //based on mode, change the r_addr_start and r_page to 0 if we are complete.
+              case(r_control_reg_sync[MODE_320P:MODE_8BIT])
+                MODE_VGA_640_16BIT_RGB:
+                begin
+                  if(r_addr_start == 14'd0)
+                  begin
+                    r_page <= r_page + 6'd1;
+                    
+                    if(r_page >= 6'd9)
+                    begin
+                      r_page <= 6'd0;
+                    end
+                  end
+                end
+                MODE_VGA_320_16BIT_RGB:
+                begin
+                  if(r_addr_start == 14'd0)
+                  begin
+                    r_page <= r_page + 6'd1;
+                    
+                    if(r_page >= 6'd1)
+                    begin
+                      r_page <= 6'd0;
+                    end
+                  end
+                end
+                MODE_VGA_640_8BIT_PRGB:
+                begin
+                  if(r_addr_start == 14'd0)
+                  begin
+                    r_page <= r_page + 6'd1;
+                    
+                    if(r_page >= 6'd4)
+                    begin
+                      r_page <= 6'd0;
+                    end
+                  end
+                end
+                MODE_VGA_320_8BIT_PRGB:
+                begin
+                  r_page <= 6'd0;
+                end
+              endcase
+            end
+
+            if(s_axi_dma_vga_rvalid)
+            begin
+              r_vga_addr        <= r_vga_addr + 1; // WRONG
+              r_vga_data        <= s_axi_dma_vga_rdata;
+              r_vga_addr_valid  <= 1'b1;
+            end
+            
+          end
+          default:
           begin
             r_state       <= IDLE;
             r_vga_rready  <= 1'b0;
-            
-            //based on mode, change the r_addr_start and r_page to 0 if we are complete.
-            case(r_control_reg_sync[MODE_320P:MODE_8BIT])
-              MODE_VGA_640_16BIT_RGB:
-              begin
-                if(r_addr_start == 14'd0)
-                begin
-                  r_page <= r_page + 6'd1;
-                  
-                  if(r_page >= 6'd9)
-                  begin
-                    r_page <= 6'd0;
-                  end
-                end
-              end
-              MODE_VGA_320_16BIT_RGB:
-              begin
-                if(r_addr_start == 14'd0)
-                begin
-                  r_page <= r_page + 6'd1;
-                  
-                  if(r_page >= 6'd1)
-                  begin
-                    r_page <= 6'd0;
-                  end
-                end
-              end
-              MODE_VGA_640_8BIT_PRGB:
-              begin
-                if(r_addr_start == 14'd0)
-                begin
-                  r_page <= r_page + 6'd1;
-                  
-                  if(r_page >= 6'd4)
-                  begin
-                    r_page <= 6'd0;
-                  end
-                end
-              end
-              MODE_VGA_320_8BIT_PRGB:
-              begin
-                r_page <= 6'd0;
-              end
-            endcase
           end
-
-          if(s_axi_dma_vga_rvalid)
-          begin
-            r_vga_addr        <= r_vga_addr + 1; // WRONG
-            r_vga_data        <= s_axi_dma_vga_rdata;
-            r_vga_addr_valid  <= 1'b1;
-          end
-          
-        end
-      endcase
+        endcase
+      end
     end
   end
 
