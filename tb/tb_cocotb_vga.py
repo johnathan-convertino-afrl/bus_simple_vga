@@ -310,16 +310,6 @@ def start_gen_pixel_data_8bit_640(dut):
   cocotb.start_soon(temp)
   return temp
 
-# Function: start_gen_pixel_data_16bit_640
-# Generate 16bit pixel data for 640 modes
-#
-# Parameters:
-#   dut - Device under test passed from cocotb test function
-def start_gen_pixel_data_16bit_640(dut):
-  temp = gen_pixel_data_16bit_640(dut)
-  cocotb.start_soon(temp)
-  return temp
-
 # @cocotb.coroutine
 async def gen_pixel_data_disabled(dut):
   global GEN_IMAGE

@@ -3,13 +3,13 @@
 //
 // author:  JAY CONVERTINO
 //
-// date:    2025/04/01
+// date:    2026/11/05
 //
 // about:   Brief
 // Test bench wrapper for cocotb
 //
 // license: License MIT
-// Copyright 2025 Jay Convertino
+// Copyright 2026 Jay Convertino
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to
@@ -36,14 +36,7 @@
 /*
  * Module: tb_cocotb
  *
- * uP GPIO testbench
- *
- * Parameters:
- *
- *   ADDRESS_WIDTH   - Width of the uP address port, max 32 bit.
- *   BUS_WIDTH       - Width of the uP bus data port.
- *   GPIO_WIDTH      - Width of the GPIO for inputs and outputs
- *   IRQ_ENABLE      - Enable interrupt
+ * uP based VGA device for 640x480@60hz and 320x200(640x400 scaled)@70hz
  *
  * Ports:
  *
@@ -57,32 +50,45 @@
  *   up_wack        - uP bus write ack
  *   up_waddr       - uP bus write address
  *   up_wdata       - uP bus write data
- *   irq            - Interrupt when data is received
- *   gpio_io_i      - Input for GPIO
- *   gpio_io_o      - Output for GPIO
- *   gpio_io_t      - Tristate for GPIO
  */
-module tb_cocotb #(
-    parameter ADDRESS_WIDTH = 32,
-    parameter BUS_WIDTH     = 4,
-    parameter GPIO_WIDTH    = 32,
-    parameter IRQ_ENABLE    = 0
+module tb_cocotb#(
+    parameter DEFAULT_BASE_ADDR = 12'h087
   )
   (
-    input                                           clk,
-    input                                           rstn,
-    input                                           up_rreq,
-    output                                          up_rack,
-    input   [ADDRESS_WIDTH-(BUS_WIDTH/2)-1:0]       up_raddr,
-    output  [(BUS_WIDTH*8)-1:0]                     up_rdata,
-    input                                           up_wreq,
-    output                                          up_wack,
-    input   [ADDRESS_WIDTH-(BUS_WIDTH/2)-1:0]       up_waddr,
-    input   [(BUS_WIDTH*8)-1:0]                     up_wdata,
-    output                                          irq,
-    input   [GPIO_WIDTH-1:0]                        gpio_io_i,
-    output  [GPIO_WIDTH-1:0]                        gpio_io_o,
-    output  [GPIO_WIDTH-1:0]                        gpio_io_t
+    input   wire                                clk,
+    input   wire                                rstn,
+    input   wire                                up_rreq,
+    output  wire                                up_rack,
+    input   wire  [32-(8/2)-1:0]                up_raddr,
+    output  wire  [(8*8)-1:0]                   up_rdata,
+    input   wire                                up_wreq,
+    output  wire                                up_wack,
+    input   wire  [32-(8/2)-1:0]                up_waddr,
+    input   wire  [(8*8)-1:0]                   up_wdata,
+    input   wire                                s_axi_dma_vga_aclk,
+    input   wire                                s_axi_dma_vga_arstn,
+    output  wire  [31:0]                        s_axi_dma_vga_araddr,
+    output  wire  [ 3:0]                        s_axi_dma_vga_arcache,
+    output  wire  [ 7:0]                        s_axi_dma_vga_arlen,
+    output  wire  [ 2:0]                        s_axi_dma_vga_arprot,
+    output  wire  [ 1:0]                        s_axi_dma_vga_arid,
+    input   wire                                s_axi_dma_vga_arready,
+    output  wire  [ 2:0]                        s_axi_dma_vga_arsize,
+    output  wire                                s_axi_dma_vga_arvalid,
+    output  wire  [ 1:0]                        s_axi_dma_vga_arburst,
+    input   wire  [31:0]                        s_axi_dma_vga_rdata,
+    input   wire                                s_axi_dma_vga_rlast,
+    output  wire                                s_axi_dma_vga_rready,
+    input   wire                                s_axi_dma_vga_rvalid,
+    input   wire  [ 1:0]                        s_axi_dma_vga_rid,
+    input   wire                                vga_clk_25mhz,
+    input   wire                                vga_rstn,
+    output  wire  [ 5:0]                        vga_r,
+    output  wire  [ 5:0]                        vga_g,
+    output  wire  [ 5:0]                        vga_b,
+    output  wire                                vga_hsync,
+    output  wire                                vga_vsync,
+    output  wire                                irq
   );
   // fst dump command
   initial begin
@@ -96,13 +102,10 @@ module tb_cocotb #(
   /*
    * Module: dut
    *
-   * Device under test, up_gpio
+   * Device under test, up_simple_vga
    */
-  up_gpio #(
-    .ADDRESS_WIDTH(ADDRESS_WIDTH),
-    .BUS_WIDTH(BUS_WIDTH),
-    .GPIO_WIDTH(GPIO_WIDTH),
-    .IRQ_ENABLE(IRQ_ENABLE)
+  up_simple_vga #(
+    .DEFAULT_BASE_ADDR(DEFAULT_BASE_ADDR)
   ) dut (
     .clk(clk),
     .rstn(rstn),
@@ -114,10 +117,30 @@ module tb_cocotb #(
     .up_wack(up_wack),
     .up_waddr(up_waddr),
     .up_wdata(up_wdata),
-    .irq(irq),
-    .gpio_io_i(gpio_io_i),
-    .gpio_io_o(gpio_io_o),
-    .gpio_io_t(gpio_io_t)
+    .s_axi_dma_vga_aclk(s_axi_dma_vga_aclk),
+    .s_axi_dma_vga_arstn(s_axi_dma_vga_arstn),
+    .s_axi_dma_vga_araddr(s_axi_dma_vga_araddr),
+    .s_axi_dma_vga_arcache(s_axi_dma_vga_arcache),
+    .s_axi_dma_vga_arlen(s_axi_dma_vga_arlen),
+    .s_axi_dma_vga_arprot(s_axi_dma_vga_arprot),
+    .s_axi_dma_vga_arid(s_axi_dma_vga_arid),
+    .s_axi_dma_vga_arready(s_axi_dma_vga_arready),
+    .s_axi_dma_vga_arsize(s_axi_dma_vga_arsize),
+    .s_axi_dma_vga_arvalid(s_axi_dma_vga_arvalid),
+    .s_axi_dma_vga_arburst(s_axi_dma_vga_arburst),
+    .s_axi_dma_vga_rdata(s_axi_dma_vga_rdata),
+    .s_axi_dma_vga_rlast(s_axi_dma_vga_rlast),
+    .s_axi_dma_vga_rready(s_axi_dma_vga_rready),
+    .s_axi_dma_vga_rvalid(s_axi_dma_vga_rvalid),
+    .s_axi_dma_vga_rid(s_axi_dma_vga_rid),
+    .vga_clk_25mhz(vga_clk_25mhz),
+    .vga_rstn(vga_rstn),
+    .vga_r(vga_r),
+    .vga_g(vga_g),
+    .vga_b(vga_b),
+    .vga_hsync(vga_hsync),
+    .vga_vsync(vga_vsync),
+    .irq(irq)
   );
   
 endmodule

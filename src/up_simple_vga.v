@@ -34,14 +34,9 @@
 `timescale 1ns/100ps
 
 /*
- * Module: up_gpio
+ * Module: up_simple_vga
  *
- * uP based GPIO device that emulates Xilinx GPIO core.
- *
- * Parameters:
- *
- *   ADDRESS_WIDTH   - Width of the uP address port, max 32 bit.
- *   BUS_WIDTH       - Width of the uP bus data port, min 4 byte.
+ * uP based VGA device for 640x480@60hz and 320x200(640x400 scaled)@70hz
  *
  * Ports:
  *
@@ -55,12 +50,10 @@
  *   up_wack        - uP bus write ack
  *   up_waddr       - uP bus write address
  *   up_wdata       - uP bus write data
- *   irq            - Interrupt when data is received
- *   gpio_io_i      - Input for GPIO
- *   gpio_io_o      - Output for GPIO
- *   gpio_io_t      - Tristate for GPIO
  */
-module up_simple_vga
+module up_simple_vga #(
+    parameter DEFAULT_BASE_ADDR = 12'h087
+  )
   (
     input   wire                                clk,
     input   wire                                rstn,
@@ -78,6 +71,7 @@ module up_simple_vga
     output  wire  [ 3:0]                        s_axi_dma_vga_arcache,
     output  wire  [ 7:0]                        s_axi_dma_vga_arlen,
     output  wire  [ 2:0]                        s_axi_dma_vga_arprot,
+    output  wire  [ 1:0]                        s_axi_dma_vga_arid,
     input   wire                                s_axi_dma_vga_arready,
     output  wire  [ 2:0]                        s_axi_dma_vga_arsize,
     output  wire                                s_axi_dma_vga_arvalid,
@@ -86,6 +80,7 @@ module up_simple_vga
     input   wire                                s_axi_dma_vga_rlast,
     output  wire                                s_axi_dma_vga_rready,
     input   wire                                s_axi_dma_vga_rvalid,
+    input   wire  [ 1:0]                        s_axi_dma_vga_rid,
     input   wire                                vga_clk_25mhz,
     input   wire                                vga_rstn,
     output  wire  [ 5:0]                        vga_r,
@@ -165,20 +160,23 @@ module up_simple_vga
   localparam MODE_VGA_320_16BIT_RGB = 2'b10; // 70Hz
   localparam MODE_VGA_640_8BIT_PRGB = 2'b01; // 60Hz
   localparam MODE_VGA_320_8BIT_PRGB = 2'b11; // 13h, 70Hz
+  
+  //masks
+  localparam ROLLOVER_MASK = 15'b011111111111111;
 
   //state machine register for transfers.
   reg  [ 1:0]               r_state;
 
   //up registers
   reg                       r_up_rack;
-  reg  [(BUS_WIDTH*8)-1:0]  r_up_rdata;
+  reg  [(8*8)-1:0]          r_up_rdata;
   reg                       r_up_wack;
 
   //axi dma registers
   reg  [31:0]               r_vga_araddr;
   reg                       r_vga_arvalid;
   reg                       r_vga_rready;
-  reg  [17:0]               r_vga_addr;
+  reg  [13:0]               r_vga_addr;
   reg  [31:0]               r_vga_data;
   reg                       r_vga_addr_valid;
 
@@ -201,12 +199,15 @@ module up_simple_vga
   //buf reg
   reg             rr_vga_vsync;
   reg             rr_vga_hsync;
+  //vga clk to whatever
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_vsync;
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_hsync;
+  (* ASYNC_REG = "TRUE" *) reg   [14:0]    r_vga_addr_sync[1:0];
   
   //DMA reg
   reg   [ 5:0]    r_page;
   reg   [13:0]    r_addr_start;
+  reg   [14:0]    r_words_used;
   
   //wire connections
   //vga
@@ -229,6 +230,7 @@ module up_simple_vga
   assign s_axi_dma_vga_arlen   = 8'hFF;   //1024 bytes (256 beats) per transfer
   assign s_axi_dma_vga_arprot  = 3'h0;    //per vivado
   assign s_axi_dma_vga_arsize  = 3'h2;    //4 bytes per transfer
+  assign s_axi_dma_vga_arid    = 2'h0;    //No ID needed, default to 0
   assign s_axi_dma_vga_arvalid = r_vga_arvalid;
   assign s_axi_dma_vga_arburst = 2'h1;    // increment burst type (0, 4, 8...)
   assign s_axi_dma_vga_rready  = r_vga_rready;
@@ -253,7 +255,7 @@ module up_simple_vga
 
       r_palette_valid <= 1'b0;
 
-      r_base_address  <= 12'h000;
+      r_base_address  <= DEFAULT_BASE_ADDR;
       r_palette_data  <= 32'h00000000;
       r_status_reg_sync[0] <= 1'h0;
       r_status_reg_sync[1] <= 1'h0;
@@ -307,13 +309,13 @@ module up_simple_vga
             r_palette_valid <= 1'b1;
           end
           CONTROL_REG: begin
-            r_control_reg <= up_wdata[4:0]
+            r_control_reg <= up_wdata[4:0];
           end
           default:begin
           end
         endcase
       end
-    endr_palette_valid
+    end
   end
 
   //irq
@@ -360,12 +362,16 @@ module up_simple_vga
       r_state           <= IDLE;
       r_page            <= 6'd0;
       r_addr_start      <= 14'd0;
+      r_words_used      <= 15'd0;
       r_vga_araddr      <= 32'd0;
       r_vga_arvalid     <= 1'b0;
       r_vga_rready      <= 1'b0;
-      r_vga_addr        <= 18'd0;
+      r_vga_addr        <= 14'd0;
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
+      
+      r_vga_addr_sync[0]  <= 15'd0;
+      r_vga_addr_sync[1]  <= 15'd0;
     end else begin
       r_state <= r_state;
 
@@ -379,6 +385,9 @@ module up_simple_vga
       
       r_control_reg_sync[1] <= r_control_reg;
       r_control_reg_sync[0] <= r_control_reg_sync[1];
+      
+      r_vga_addr_sync[1]  <= {1'b0, w_vga_addr[13:0]};
+      r_vga_addr_sync[0]  <= r_vga_addr_sync[1];
 
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
@@ -386,7 +395,10 @@ module up_simple_vga
       r_page <= r_page;
       r_addr_start <= r_addr_start;
 
-      if(r_control_reg_sync[BLANK_OUTPUT_ENABLE])
+      //calculate the current position using binary unsigned overflow method.
+      r_words_used <= ((r_vga_addr_sync[0] - {1'b0, r_addr_start}) & ROLLOVER_MASK);
+      
+      if(r_control_reg_sync[0][BLANK_OUTPUT_ENABLE])
       begin
         r_addr_start  <= 14'd0;
         r_page        <= 6'd0;
@@ -395,11 +407,12 @@ module up_simple_vga
         case(r_state)
           IDLE:
           begin
-            //fill rollover case is broken, need to fix this.
-            if((w_vga_addr[13:0] - r_addr_start) >= 14'd8192)
+            // will be some clock cycles behind, not a big deal since the DMA clock domain
+            // should be the faster domain.
+            if(r_words_used >= 15'd8192)
             begin
-              r_vga_araddr  <= {r_base_address_sync, r_page, r_addr_start};
-              r_vga_arvaild <= 1'b1;
+              r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
+              r_vga_arvalid <= 1'b1;
               r_vga_rready  <= 1'b0;
 
               r_addr_start  <= r_addr_start + 14'd1024;
@@ -420,7 +433,10 @@ module up_simple_vga
           end
           TRANSFER:
           begin
-            r_vga_rready <= 1'b1;
+            r_vga_rready      <= 1'b1;
+            r_vga_addr        <= 14'd0;
+            r_vga_data        <= 32'd0;
+            r_vga_addr_valid  <= 1'b0;
 
             if(s_axi_dma_vga_rlast)
             begin
@@ -428,7 +444,7 @@ module up_simple_vga
               r_vga_rready  <= 1'b0;
               
               //based on mode, change the r_addr_start and r_page to 0 if we are complete.
-              case(r_control_reg_sync[MODE_320P:MODE_8BIT])
+              case(r_control_reg_sync[0][MODE_320P:MODE_8BIT])
                 MODE_VGA_640_16BIT_RGB:
                 begin
                   if(r_addr_start == 14'd0)
@@ -472,9 +488,11 @@ module up_simple_vga
               endcase
             end
 
-            if(s_axi_dma_vga_rvalid)
+            //if its valid, and the id is 0, test this by or'ing all bits in
+            //id and inverting. only zero will be 0 flipped to 1.
+            if(s_axi_dma_vga_rvalid && ~(|s_axi_dma_vga_rid))
             begin
-              r_vga_addr        <= r_vga_addr + 1; // WRONG
+              r_vga_addr        <= r_vga_addr + 14'd1;
               r_vga_data        <= s_axi_dma_vga_rdata;
               r_vga_addr_valid  <= 1'b1;
             end
@@ -544,7 +562,7 @@ module up_simple_vga
     .vga_vsync(w_vga_vsync),
     .mode_8bit(r_control_reg[MODE_8BIT]),
     .mode_320p(r_control_reg[MODE_320P]),
-    .enabled(~r_control_reg[BLANK_OUTPUT_ENABLE])
+    .enabled(~r_control_reg[BLANK_OUTPUT_ENABLE]),
     .vblank(w_vga_vblank),
     .hblank(w_vga_hblank),
     .data_read_active(w_vga_data_read_active)

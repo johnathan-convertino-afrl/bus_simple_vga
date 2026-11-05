@@ -6,18 +6,20 @@ description: VGA uP interface with AXI DMA built in.
 filesets:
   src:
     files:
-      - src/up_simple_vga.v
-    file_type: verilogSource
-
+      - src/up_simple_vga.v : {file_type: verilogSource}
+      - mem/palette_mem.hex : {file_type : user, copyto : .}
+      
   tb_cocotb:
     files:
       - tb/tb_cocotb_up.py : {file_type : user, copyto : .}
       - tb/tb_cocotb_up.v : { file_type: verilogSource }
+      - tb/VGA_Palette.gpl : {file_type : user, copyto : .}
     
   dep:
     depend:
       - AFRL:utility:helper:1.0.0
       - AFRL:ram:dc_block_ram:1.0.0
+      - AFRL:device:simple_vga:1.0.0
     
 targets:
   default: &default
