@@ -59,6 +59,8 @@
  *   mode_320p          - Active high to enable pixel doubling mode.
  *   vblank             - Active high to indicate Vertical front, back porch, and sync (display of actual pixel data and requests inactive.)
  *   hblank             - Active high to indicate Horizontal front, back porch, and sync.
+ *   data_read_active   - Active high to indicate palette or read for data is active from its associated buffer.
+ *   line_read          - Active high to indicate the line is being read and it is the last time it will be read for 320p
  */
 module tb_cocotb
   (
@@ -80,7 +82,8 @@ module tb_cocotb
     input           enabled,
     output          vblank,
     output          hblank,
-    output          data_read_active
+    output          data_read_active,
+    output          line_read
   );
 
   // fst dump command
@@ -118,7 +121,8 @@ module tb_cocotb
     .enabled(enabled),
     .vblank(vblank),
     .hblank(hblank),
-    .data_read_active(data_read_active)
+    .data_read_active(data_read_active),
+    .line_read(line_read)
   );
   
 endmodule

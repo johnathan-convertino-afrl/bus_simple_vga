@@ -47,3 +47,12 @@ targets:
       vcs_options: [-timescale=1ns/1ns]
     filesets_append: [tb_cocotb]
     toplevel: tb_cocotb
+    parameters:
+      - DEFAULT_BASE_ADDR
+      
+parameters:
+  DEFAULT_BASE_ADDR:
+    datatype    : int
+    default     : 0
+    description : default base address for uP core address read (1 MB aligned)
+    paramtype   : vlogparam

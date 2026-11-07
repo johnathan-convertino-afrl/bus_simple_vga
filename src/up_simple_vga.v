@@ -59,12 +59,12 @@ module up_simple_vga #(
     input   wire                                rstn,
     input   wire                                up_rreq,
     output  wire                                up_rack,
-    input   wire  [32-(8/2)-1:0]                up_raddr,
-    output  wire  [(8*8)-1:0]                   up_rdata,
+    input   wire  [32-(4/2)-1:0]                up_raddr,
+    output  wire  [(4*8)-1:0]                   up_rdata,
     input   wire                                up_wreq,
     output  wire                                up_wack,
-    input   wire  [32-(8/2)-1:0]                up_waddr,
-    input   wire  [(8*8)-1:0]                   up_wdata,
+    input   wire  [32-(4/2)-1:0]                up_waddr,
+    input   wire  [(4*8)-1:0]                   up_wdata,
     input   wire                                s_axi_dma_vga_aclk,
     input   wire                                s_axi_dma_vga_arstn,
     output  wire  [31:0]                        s_axi_dma_vga_araddr,
@@ -91,68 +91,82 @@ module up_simple_vga #(
     output  wire                                irq
   );
   // Group: Register Information
-  // Core has 4 registers at the offsets that follow.
+  // Core has 4 registers at the 32bit offsets that follow.
   //
-  //  <BASE_ADDRESS>  - h000
-  //  <PALETTE_DATA>  - h004
-  //  <STATUS_REG>    - h008
-  //  <CONTROL_REG>   - h00C
+  //  <BASE_ADDRESS>  - h000 (0)
+  //  <PALETTE_DATA>  - h004 (1)
+  //  <STATUS_REG>    - h008 (2)
+  //  <CONTROL_REG>   - h00C (3)
 
   // Register Address: BASE_ADDRESS
   // Defines the address offset for BASE_ADDRESS DATA
   // (see diagrams/reg_BASE_ADDRESS.png)
   // Valid bits are from 31:20 for write @ 1MB alignment. 
-  // Read is all bits 31:20 offset, 19:14 page, 13:0 burst start address.
+  // Read is all bits 31:20 offset, 19:15 page, 14:0 burst start address.
   localparam BASE_ADDRESS = 4'h0;
   // Register Address: PALETTE_DATA
   // Defines the address offset for GPIO PALETTE_DATA.
   // (see diagrams/reg_PALETTE_DATA.png)
   // Valid bits are from 31:0, reads the last value written.
-  localparam PALETTE_DATA = 4'h4;
+  localparam PALETTE_DATA = 4'h1;
   // Register Address: STATUS_REG
   // Defines the address offset for STATUS_REG DATA
   // (see diagrams/reg_STATUS.png)
-  // Valid bits are from 3:0,
-  localparam STATUS_REG  = 4'h8;
+  // Valid bits are from 4:0, DMA READ ACTIVE, VGA BUFFER READ ACTIVE, HORIZONAL BLANK ACTIVE, VERITCAL BLANK ACTIVE, VERTICAL SYNC ACTIVE
+  localparam STATUS_REG  = 4'h2;
   // Register Address: CONTROL_REG
   // Defines the address offset for CONTROL_REG.
   // (see diagrams/reg_CONTROL.png)
-  // Valid bits are from 3:0,
-  localparam CONTROL_REG = 4'hC;
+  // Valid bits are from 5:0,
+  localparam CONTROL_REG = 4'h3;
   /* Register Bits: Control Register Bits
    *
-   * IRQ_ENABLE_VSYNC             - 0,  Control register offset bit to use vsync as a interrupt
-   * IRQ_ENABLE_HSYNC             - 1,  Control register offset bit to use hsync as a interrupt
-   * MODE_8BIT                    - 2,  Control register offset bit 8 bit color palette mode
-   * MODE_320P                    - 3,  Control register offset bit 320P image mode (640x400@70hz)
-   * BLANK_OUTPUT_ENABLE          - 4,  Control register offset bit Disable output and display only a black image.
+   * IRQ_ENABLE_VSYNC             - 0,  Control register offset bit to use vsync as a interrupt.
+   * IRQ_ENABLE_HSYNC             - 1,  Control register offset bit to use hsync as a interrupt.
+   * IRQ_ENABLE_VBLANK            - 2,  Control register offset bit to use vblank as a interrupt.
+   * MODE_8BIT                    - 3,  Control register offset bit 8 bit color palette mode
+   * MODE_320P                    - 4,  Control register offset bit 320P image mode (640x400@70hz)
+   * BLANK_OUTPUT_ENABLE          - 5,  Control register offset bit Disable output and display only a black image.
    */
    localparam IRQ_ENABLE_VSYNC    = 0;
    localparam IRQ_ENABLE_HSYNC    = 1;
-   localparam MODE_8BIT           = 2;
-   localparam MODE_320P           = 3;
-   localparam BLANK_OUTPUT_ENABLE = 4;
+   localparam IRQ_ENABLE_VBLANK   = 2;
+   localparam MODE_8BIT           = 3;
+   localparam MODE_320P           = 4;
+   localparam BLANK_OUTPUT_ENABLE = 5;
 
   // Group: States
   // Core has 4 states.
   //
-  //  <IDLE>       - d3
-  //  <ADDR_WAIT>  - d2
-  //  <TRANSFER>   - d0
-  //  <ERROR>      - d1
+  //  <BUFFER_WAIT>   - d3
+  //  <LINE_WAIT>     - d4
+  //  <ADDR_HOLD>     - d2
+  //  <TRANSFER>      - d0
+  //  <SYNC_WAIT>     - d1
+  //  <WHICH_WAIT>    - d7
+  //  <TRANSFER_HOLD> - d5
 
-  // State: IDLE
+  // State: BUFFER_WAIT
   // In this state core will wait for the buffer to be ready for a full 16KB read of data.
-  localparam IDLE       = 2'd3;
-  // State: ADDR_WAIT
+  localparam BUFFER_WAIT    = 3'd3;
+  // State: LINE_WAIT
+  // In this state core will wait for second 255 since 320p mode is line doubled.
+  localparam LINE_WAIT      = 3'd4;
+  // State: ADDR_HOLD
   // In this state core will wait for the read address to be accepted.
-  localparam ADDR_WAIT  = 2'd2;
+  localparam ADDR_HOLD      = 3'd2;
   // State: TRANSFER
   // In this state core will transfer data from the rdata bus.
-  localparam TRANSFER   = 2'd0;
-  // State: ERROR
-  // In this state core is in a error state, should not be reached.
-  localparam ERROR      = 2'd1;
+  localparam TRANSFER       = 3'd0;
+  // State: SYNC_WAIT
+  // In this state core is in a SYNC_WAIT state, sync to vsync for frame gen.
+  localparam SYNC_WAIT      = 3'd1;
+  // State: WHICH_WAIT
+  // In this state core will check for which wait to goto pased on mode and page.
+  localparam WHICH_WAIT     = 3'd7;
+  // State: TRANSFER_HOLD
+  // In this state core will hold the last word of data if we do it too quick.
+  localparam TRANSFER_HOLD  = 3'd5;
   
   //modes
   // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
@@ -165,11 +179,11 @@ module up_simple_vga #(
   localparam ROLLOVER_MASK = 15'b011111111111111;
 
   //state machine register for transfers.
-  reg  [ 1:0]               r_state;
+  reg  [ 2:0]               r_state;
 
   //up registers
   reg                       r_up_rack;
-  reg  [(8*8)-1:0]          r_up_rdata;
+  reg  [(4*8)-1:0]          r_up_rdata;
   reg                       r_up_wack;
 
   //axi dma registers
@@ -186,12 +200,14 @@ module up_simple_vga #(
   //registers
   reg   [11:0]    r_base_address;
   reg   [31:0]    r_palette_data;
-  reg   [ 4:0]    r_control_reg;
+  reg   [ 5:0]    r_control_reg;
   // sync reg between clk and vga_clk domains. (vga to clk).
   (* ASYNC_REG = "TRUE" *) reg   [ 3:0]    r_status_reg_sync[1:0];
   //aclk to dma
   (* ASYNC_REG = "TRUE" *) reg   [11:0]    r_base_address_sync[1:0];
-  (* ASYNC_REG = "TRUE" *) reg   [ 4:0]    r_control_reg_sync[1:0];
+  (* ASYNC_REG = "TRUE" *) reg   [ 5:0]    r_control_reg_sync[1:0];
+  //dma to aclk
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_rready_sync;
 
   //flag registers
   reg             r_palette_valid;
@@ -199,15 +215,21 @@ module up_simple_vga #(
   //buf reg
   reg             rr_vga_vsync;
   reg             rr_vga_hsync;
+  reg             rr_vga_vblank;
+  reg             rr_vga_dma_vsync;
   //vga clk to whatever
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_vsync;
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_hsync;
-  (* ASYNC_REG = "TRUE" *) reg   [14:0]    r_vga_addr_sync[1:0];
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_vblank;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_vsync;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_hsync;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_vblank;
+  (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_line_read;
+  (* ASYNC_REG = "TRUE" *) reg   [13:0]    r_vga_addr_sync[1:0];
   
   //DMA reg
-  reg   [ 5:0]    r_page;
-  reg   [13:0]    r_addr_start;
-  reg   [14:0]    r_words_used;
+  reg   [ 3:0]    r_page;
+  reg   [15:0]    r_addr_start;
   
   //wire connections
   //vga
@@ -216,6 +238,7 @@ module up_simple_vga #(
   wire            w_vga_vblank;
   wire            w_vga_hblank;
   wire            w_vga_data_read_active;
+  wire            w_line_read;
   //vga data
   wire  [17:0]    w_vga_addr;
   wire  [31:0]    w_vga_data;
@@ -259,7 +282,8 @@ module up_simple_vga #(
       r_palette_data  <= 32'h00000000;
       r_status_reg_sync[0] <= 1'h0;
       r_status_reg_sync[1] <= 1'h0;
-      r_control_reg   <= 5'd0;
+      r_control_reg   <= 6'd0;
+      r_vga_rready_sync <= 2'b00;
 
     end else begin
       r_up_rack   <= 1'b0;
@@ -271,8 +295,11 @@ module up_simple_vga #(
       r_palette_valid <= 1'b0;
 
       //register and cross clock domains for control signals.
-      r_status_reg_sync[1] <= {w_vga_data_read_active, w_vga_hblank, w_vga_vblank, w_vga_vsync};
+      r_status_reg_sync[1] <= {w_vga_data_read_active, w_vga_hblank, w_vga_vblank, ~w_vga_vsync};
       r_status_reg_sync[0] <= r_status_reg_sync[1];
+      
+      r_vga_rready_sync[1] <= r_vga_rready;
+      r_vga_rready_sync[0] <= r_vga_rready_sync[1];
 
       if(up_rreq == 1'b1)
       begin
@@ -285,10 +312,10 @@ module up_simple_vga #(
             r_up_rdata <= r_palette_data;
           end
           STATUS_REG: begin
-            r_up_rdata <= {{28{1'b0}}, r_status_reg_sync[0]};
+            r_up_rdata <= {{27{1'b0}}, r_vga_rready_sync[0], r_status_reg_sync[0]};
           end
           CONTROL_REG: begin
-            r_up_rdata <= {{27{1'b0}}, r_control_reg};;
+            r_up_rdata <= {{26{1'b0}}, r_control_reg};;
           end
           default:begin
             r_up_rdata <= 0;
@@ -309,7 +336,7 @@ module up_simple_vga #(
             r_palette_valid <= 1'b1;
           end
           CONTROL_REG: begin
-            r_control_reg <= up_wdata[4:0];
+            r_control_reg <= up_wdata[5:0];
           end
           default:begin
           end
@@ -325,26 +352,34 @@ module up_simple_vga #(
     begin
       r_irq <= 1'b0;
 
-      r_vga_vsync[0]  <= 1'b0;
-      r_vga_vsync[1]  <= 1'b0;
+      r_vga_vsync     <= 2'b00;
       rr_vga_vsync    <= 1'b0;
       
-      r_vga_hsync[0]  <= 1'b0;
-      r_vga_hsync[1]  <= 1'b0;
+      r_vga_hsync     <= 2'b00;
       rr_vga_hsync    <= 1'b0;
+      
+      r_vga_vblank    <= 2'b00;
+      rr_vga_vblank   <= 1'b0;
     end else begin
       //sync between clock domains from vga clk to axi clk
       r_vga_vsync[1] <= w_vga_vsync;
       r_vga_vsync[0] <= r_vga_vsync[1];
-      r_vga_hsync[1] <= w_vga_hsync;
-      r_vga_hsync[0] <= r_vga_hsync[1];
-
-      rr_vga_hsync <= r_vga_hsync[0];
+      
+      r_vga_vsync[1] <= w_vga_vsync;
+      r_vga_vsync[0] <= r_vga_vsync[1];
+      
+      r_vga_vblank[1] <= w_vga_vblank;
+      r_vga_vblank[0] <= r_vga_vblank[1];
 
       rr_vga_vsync <= r_vga_vsync[0];
+      
+      rr_vga_hsync <= r_vga_hsync[0];
 
-      r_irq <= (r_vga_vsync[0] != rr_vga_vsync ? r_vga_vsync[0] & r_control_reg[IRQ_ENABLE_VSYNC] : 1'b0)
-             | (r_vga_hsync[0] != rr_vga_hsync ? r_vga_hsync[0] & r_control_reg[IRQ_ENABLE_HSYNC] : 1'b0);
+      rr_vga_vblank <= r_vga_vblank[0];
+
+      r_irq <= (~r_vga_vsync[0] & rr_vga_vsync   & r_control_reg[IRQ_ENABLE_VSYNC])
+             | (~r_vga_hsync[0] & rr_vga_hsync   & r_control_reg[IRQ_ENABLE_HSYNC])
+             | (r_vga_vblank[0] & ~rr_vga_vblank & r_control_reg[IRQ_ENABLE_VBLANK]);
 
     end
   end
@@ -359,10 +394,9 @@ module up_simple_vga #(
       r_control_reg_sync[0]   <= 5'd0;
       r_control_reg_sync[1]   <= 5'd0;
       
-      r_state           <= IDLE;
-      r_page            <= 6'd0;
-      r_addr_start      <= 14'd0;
-      r_words_used      <= 15'd0;
+      r_state           <= SYNC_WAIT;
+      r_page            <= 4'd0;
+      r_addr_start      <= 16'd0;
       r_vga_araddr      <= 32'd0;
       r_vga_arvalid     <= 1'b0;
       r_vga_rready      <= 1'b0;
@@ -370,8 +404,15 @@ module up_simple_vga #(
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
       
-      r_vga_addr_sync[0]  <= 15'd0;
-      r_vga_addr_sync[1]  <= 15'd0;
+      r_vga_addr_sync[0]  <= 14'd0;
+      r_vga_addr_sync[1]  <= 14'd0;
+      
+      r_vga_dma_vsync   <= 2'b00;
+      r_vga_dma_hsync   <= 2'b00;
+      r_vga_dma_line_read <= 2'b00;
+      
+      r_vga_dma_vblank  <= 2'b00;
+      rr_vga_dma_vsync  <= 1'b0;
     end else begin
       r_state <= r_state;
 
@@ -386,8 +427,22 @@ module up_simple_vga #(
       r_control_reg_sync[1] <= r_control_reg;
       r_control_reg_sync[0] <= r_control_reg_sync[1];
       
-      r_vga_addr_sync[1]  <= {1'b0, w_vga_addr[13:0]};
+      r_vga_addr_sync[1]  <=  w_vga_addr[13:0];
       r_vga_addr_sync[0]  <= r_vga_addr_sync[1];
+      
+      r_vga_dma_vsync[1] <= w_vga_vsync;
+      r_vga_dma_vsync[0] <= r_vga_dma_vsync[1];
+      
+      r_vga_dma_hsync[1] <= w_vga_hsync;
+      r_vga_dma_hsync[0] <= r_vga_dma_hsync[1];
+      
+      r_vga_dma_vblank[1] <= w_vga_vblank;
+      r_vga_dma_vblank[0] <= r_vga_dma_vblank[1];
+      
+      r_vga_dma_line_read[1] <= w_line_read;
+      r_vga_dma_line_read[0] <= r_vga_dma_line_read[1];
+      
+      rr_vga_dma_vsync <= r_vga_dma_vsync[0];
 
       r_vga_data        <= 32'd0;
       r_vga_addr_valid  <= 1'b0;
@@ -395,32 +450,29 @@ module up_simple_vga #(
       r_page <= r_page;
       r_addr_start <= r_addr_start;
 
-      //calculate the current position using binary unsigned overflow method.
-      r_words_used <= ((r_vga_addr_sync[0] - {1'b0, r_addr_start}) & ROLLOVER_MASK);
-      
       if(r_control_reg_sync[0][BLANK_OUTPUT_ENABLE])
       begin
-        r_addr_start  <= 14'd0;
-        r_page        <= 6'd0;
-        r_state       <= IDLE;
+        r_addr_start  <= 16'd0;
+        r_page        <= 5'd0;
+        r_state       <= SYNC_WAIT;
       end else begin
         case(r_state)
-          IDLE:
+          BUFFER_WAIT:
           begin
-            // will be some clock cycles behind, not a big deal since the DMA clock domain
-            // should be the faster domain.
-            if(r_words_used >= 15'd8192)
+            r_vga_rready  <= 1'b0;
+            
+            //we have read 256 words from the buffer, trigger a dma request to fill it.
+            if(((r_vga_addr_sync[0][7:0] == 8'd255) && r_vga_dma_line_read[0]) || (r_vga_dma_vblank[0] && (r_page == 4'd0)))
             begin
               r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
               r_vga_arvalid <= 1'b1;
-              r_vga_rready  <= 1'b0;
 
-              r_addr_start  <= r_addr_start + 14'd1024;
+              r_addr_start  <= r_addr_start + 16'd1024; //255 is 1024 bytes requested
               
-              r_state <= ADDR_WAIT;
+              r_state <= ADDR_HOLD;
             end
           end
-          ADDR_WAIT:
+          ADDR_HOLD:
           begin
             if(s_axi_dma_vga_arready)
             begin
@@ -433,75 +485,118 @@ module up_simple_vga #(
           end
           TRANSFER:
           begin
+            //if we still are at 255, and about to go to 255, don't 
+            // need to play with this.
             r_vga_rready      <= 1'b1;
-            r_vga_addr        <= 14'd0;
             r_vga_data        <= 32'd0;
             r_vga_addr_valid  <= 1'b0;
 
-            if(s_axi_dma_vga_rlast)
-            begin
-              r_state       <= IDLE;
-              r_vga_rready  <= 1'b0;
-              
-              //based on mode, change the r_addr_start and r_page to 0 if we are complete.
-              case(r_control_reg_sync[0][MODE_320P:MODE_8BIT])
-                MODE_VGA_640_16BIT_RGB:
-                begin
-                  if(r_addr_start == 14'd0)
-                  begin
-                    r_page <= r_page + 6'd1;
-                    
-                    if(r_page >= 6'd9)
-                    begin
-                      r_page <= 6'd0;
-                    end
-                  end
-                end
-                MODE_VGA_320_16BIT_RGB:
-                begin
-                  if(r_addr_start == 14'd0)
-                  begin
-                    r_page <= r_page + 6'd1;
-                    
-                    if(r_page >= 6'd1)
-                    begin
-                      r_page <= 6'd0;
-                    end
-                  end
-                end
-                MODE_VGA_640_8BIT_PRGB:
-                begin
-                  if(r_addr_start == 14'd0)
-                  begin
-                    r_page <= r_page + 6'd1;
-                    
-                    if(r_page >= 6'd4)
-                    begin
-                      r_page <= 6'd0;
-                    end
-                  end
-                end
-                MODE_VGA_320_8BIT_PRGB:
-                begin
-                  r_page <= 6'd0;
-                end
-              endcase
-            end
-
             //if its valid, and the id is 0, test this by or'ing all bits in
             //id and inverting. only zero will be 0 flipped to 1.
-            if(s_axi_dma_vga_rvalid && ~(|s_axi_dma_vga_rid))
+            if(s_axi_dma_vga_rvalid && ~(|s_axi_dma_vga_rid) && r_vga_rready)
             begin
-              r_vga_addr        <= r_vga_addr + 14'd1;
+              r_vga_addr        <= (r_vga_addr_valid ? r_vga_addr + 14'd1 : r_vga_addr);
               r_vga_data        <= s_axi_dma_vga_rdata;
               r_vga_addr_valid  <= 1'b1;
+              
+              if(s_axi_dma_vga_rlast)
+              begin
+                r_state       <= WHICH_WAIT;
+                r_vga_rready  <= 1'b0;
+                
+                if((r_vga_addr + 14'd1) == r_vga_addr_sync[0][7:0])
+                begin
+                  r_state <= TRANSFER_HOLD;
+                  r_vga_addr_valid <= 1'b0;
+                end
+              end
             end
+          end
+          TRANSFER_HOLD:
+          begin
+            r_vga_data <= r_vga_data;
+            r_vga_rready <= 1'b0;
             
+            if(r_vga_addr != r_vga_addr_sync[0][7:0])
+            begin
+              r_state <= WHICH_WAIT;
+              r_vga_addr_valid <= 1'b1;
+            end
+          end
+          WHICH_WAIT:
+          begin
+            r_state <= BUFFER_WAIT;
+            r_vga_rready  <= 1'b0;
+            
+            r_vga_addr <= (r_vga_addr_valid ? r_vga_addr + 14'd1 : r_vga_addr);
+            //based on mode, change the r_addr_start and r_page to 0 if we are complete.
+            case(r_control_reg_sync[0][MODE_320P:MODE_8BIT])
+              MODE_VGA_640_16BIT_RGB:
+              begin
+                if(r_addr_start == 16'd0)
+                begin
+                  r_page <= r_page + 4'd1;
+                  
+                  if(r_page >= 4'd9)
+                  begin
+                    r_state <= SYNC_WAIT;
+                    r_page <= 4'd0;
+                  end
+                end
+              end
+              MODE_VGA_320_16BIT_RGB:
+              begin
+                if(r_addr_start == 16'd0)
+                begin
+                  r_page <= r_page + 4'd1;
+
+                  if(r_page >= 4'd1)
+                  begin
+                    r_state <= SYNC_WAIT;
+                    r_page <= 4'd0;
+                  end
+                end
+              end
+              MODE_VGA_640_8BIT_PRGB:
+              begin
+                if(r_addr_start == 16'd0)
+                begin
+                  r_page <= r_page + 4'd1;
+                  
+                  if(r_page >= 4'd4)
+                  begin
+                    r_state <= SYNC_WAIT;
+                    r_page <= 4'd0;
+                  end
+                end
+              end
+              MODE_VGA_320_8BIT_PRGB:
+              begin
+                if(r_addr_start == 16'd0)
+                begin
+                  r_page <= 4'd0;
+                  r_state <= SYNC_WAIT;
+                end
+              end
+            endcase
+          end
+          SYNC_WAIT:
+          begin
+            r_vga_rready <= 1'b0;
+            
+            if((r_vga_dma_vsync[0] == 1'b1) && (rr_vga_dma_vsync == 1'b0))
+            begin
+              r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
+              r_vga_arvalid <= 1'b1;
+
+              r_addr_start  <= r_addr_start + 16'd1024; //255 is 1024 bytes requested
+              
+              r_state <= ADDR_HOLD;
+            end
           end
           default:
           begin
-            r_state       <= IDLE;
-            r_vga_rready  <= 1'b0;
+            r_state <= SYNC_WAIT;
           end
         endcase
       end
@@ -565,6 +660,7 @@ module up_simple_vga #(
     .enabled(~r_control_reg[BLANK_OUTPUT_ENABLE]),
     .vblank(w_vga_vblank),
     .hblank(w_vga_hblank),
-    .data_read_active(w_vga_data_read_active)
+    .data_read_active(w_vga_data_read_active),
+    .line_read(w_line_read)
   );
 endmodule

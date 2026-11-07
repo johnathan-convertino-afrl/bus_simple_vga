@@ -64,6 +64,7 @@
  *   vblank             - Active high to indicate Vertical front, back porch, and sync (display of actual pixel data and requests inactive.)
  *   hblank             - Active high to indicate Horizontal front, back porch, and sync.
  *   data_read_active   - Active high to indicate palette or read for data is active from its associated buffer.
+ *   line_read          - Active high to indicate the line is being read and it is the last time it will be read for 320p
  */
 module simple_vga
   (
@@ -85,7 +86,8 @@ module simple_vga
     input           enabled,
     output          vblank,
     output          hblank,
-    output          data_read_active
+    output          data_read_active,
+    output          line_read
   );
   //VGA counter numbers for 25 Mhz input clock.
   //These are in clock ticks.
@@ -158,6 +160,7 @@ module simple_vga
   assign vblank             = r_vblank;
   assign hblank             = r_hblank;
   assign data_read_active   = r_palette_addr_valid | r_rd_addr_valid | ir_rd_data_valid | r_palette_data_valid;
+  assign line_read          = ~r_vscan[0] | ~r_mode_320p[0];
 
   //clock domain crossing for control signals
   always @(posedge clk)
