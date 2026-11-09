@@ -6,7 +6,7 @@ description: AXI Lite simple vga core with AXI DMA read only interface.
 filesets:
   src:
     files:
-      - src/axi_lite_gpio.v
+      - src/axi_lite_simple_vga.v
     file_type: verilogSource
   
   tb_cocotb:
@@ -17,7 +17,7 @@ filesets:
   dep:
     depend:
       - AFRL:utility:helper:1.0.0
-      - AFRL:device:up_gpio:1.0.0
+      - AFRL:device:up_simple_vga:1.0.0
       - AD:common:up_axi:1.0.0
     
 targets:
@@ -27,7 +27,7 @@ targets:
     
   lint:
     description: Lint with Verible
-    toplevel: axi_lite_gpio
+    toplevel: axi_lite_simple_vga
     filesets: [src]
     default_tool: veriblelint
     tools:
@@ -47,18 +47,11 @@ targets:
     filesets_append: [tb_cocotb]
     toplevel: tb_cocotb
     parameters:
-      - ADDRESS_WIDTH
-      - BUS_WIDTH
+      - DEFAULT_BASE_ADDR
 
 parameters:
-  ADDRESS_WIDTH:
+  DEFAULT_BASE_ADDR:
     datatype    : int
-    default     : 32
+    default     : 0
     description : number of bits for address bus
-    paramtype   : vlogparam
-
-  BUS_WIDTH:
-    datatype    : int
-    default     : 4
-    description : number of bytes for data bus
     paramtype   : vlogparam

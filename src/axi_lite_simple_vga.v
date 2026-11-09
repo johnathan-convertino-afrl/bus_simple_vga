@@ -1,15 +1,15 @@
 //******************************************************************************
-//  file:     axi_lite_gpio.v
+//  file:     axi_lite_simple_vga.v
 //
 //  author:   JAY CONVERTINO
 //
-//  date:     2024/07/25
+//  date:     2026/11/08
 //
 //  about:    Brief
-//  AXI Lite GPIO is a core for creating a generic programmable input/output
+//  AXI Lite Simple VGA core
 //
 //  license: License MIT
-//  Copyright 2024 Jay Convertino
+//  Copyright 2026 Jay Convertino
 //
 //  Permission is hereby granted, free of charge, to any person obtaining a copy
 //  of this software and associated documentation files (the "Software"), to
@@ -33,15 +33,13 @@
 `timescale 1ns/100ps
 
 /*
- * Module: axi_lite_gpio
+ * Module: axi_lite_simple_vga
  *
  * AXI Lite based gpio device.
  *
  * Parameters:
  *
- *   ADDRESS_WIDTH   - Width of the axi address bus, max 32 bit.
- *   GPIO_WIDTH      - Width of the GPIO for inputs and outputs
- *   IRQ_ENABLE      - Enable interrupt
+ *   DEFAULT_BASE_ADDR
  *
  * Ports:
  *
@@ -67,42 +65,56 @@
  *   s_axi_rresp    - Axi Lite r resp
  *   s_axi_rready   - Axi Lite r ready
  *   irq            - Interrupt when data is received
- *   gpio_io_i      - Input for GPIO
- *   gpio_io_o      - Output for GPIO
- *   gpio_io_t      - Tristate for GPIO
  */
-module axi_lite_gpio #(
-    parameter ADDRESS_WIDTH   = 32,
-    parameter BUS_WIDTH       = 4,
-    parameter GPIO_WIDTH      = 32,
-    parameter IRQ_ENABLE      = 0
+module axi_lite_simple_vga #(
+    parameter DEFAULT_BASE_ADDR = 12'h870
   )
   (
-    input                       aclk,
-    input                       arstn,
-    input                       s_axi_awvalid,
-    input   [ADDRESS_WIDTH-1:0] s_axi_awaddr,
-    input   [ 2:0]              s_axi_awprot,
-    output                      s_axi_awready,
-    input                       s_axi_wvalid,
-    input   [BUS_WIDTH*8-1:0]   s_axi_wdata,
-    input   [ 3:0]              s_axi_wstrb,
-    output                      s_axi_wready,
-    output                      s_axi_bvalid,
-    output  [ 1:0]              s_axi_bresp,
-    input                       s_axi_bready,
-    input                       s_axi_arvalid,
-    input   [ADDRESS_WIDTH-1:0] s_axi_araddr,
-    input   [ 2:0]              s_axi_arprot,
-    output                      s_axi_arready,
-    output                      s_axi_rvalid,
-    output  [BUS_WIDTH*8-1:0]   s_axi_rdata,
-    output  [ 1:0]              s_axi_rresp,
-    input                       s_axi_rready,
-    output                      irq,
-    input   [GPIO_WIDTH-1:0]    gpio_io_i,
-    output  [GPIO_WIDTH-1:0]    gpio_io_o,
-    output  [GPIO_WIDTH-1:0]    gpio_io_t
+    input   wire                                aclk,
+    input   wire                                arstn,
+    input   wire                                s_axi_awvalid,
+    input   wire  [31:0]                        s_axi_awaddr,
+    input   wire  [ 2:0]                        s_axi_awprot,
+    output  wire                                s_axi_awready,
+    input   wire                                s_axi_wvalid,
+    input   wire  [4*8-1:0]                     s_axi_wdata,
+    input   wire  [ 3:0]                        s_axi_wstrb,
+    output  wire                                s_axi_wready,
+    output  wire                                s_axi_bvalid,
+    output  wire  [ 1:0]                        s_axi_bresp,
+    input   wire                                s_axi_bready,
+    input   wire                                s_axi_arvalid,
+    input   wire  [31:0]                        s_axi_araddr,
+    input   wire  [ 2:0]                        s_axi_arprot,
+    output  wire                                s_axi_arready,
+    output  wire                                s_axi_rvalid,
+    output  wire  [31:0]                        s_axi_rdata,
+    output  wire  [ 1:0]                        s_axi_rresp,
+    input   wire                                s_axi_rready,
+    input   wire                                m_axi_dma_vga_aclk,
+    input   wire                                m_axi_dma_vga_arstn,
+    output  wire  [31:0]                        m_axi_dma_vga_araddr,
+    output  wire  [ 3:0]                        m_axi_dma_vga_arcache,
+    output  wire  [ 7:0]                        m_axi_dma_vga_arlen,
+    output  wire  [ 2:0]                        m_axi_dma_vga_arprot,
+    output  wire  [ 1:0]                        m_axi_dma_vga_arid,
+    input   wire                                m_axi_dma_vga_arready,
+    output  wire  [ 2:0]                        m_axi_dma_vga_arsize,
+    output  wire                                m_axi_dma_vga_arvalid,
+    output  wire  [ 1:0]                        m_axi_dma_vga_arburst,
+    input   wire  [31:0]                        m_axi_dma_vga_rdata,
+    input   wire                                m_axi_dma_vga_rlast,
+    output  wire                                m_axi_dma_vga_rready,
+    input   wire                                m_axi_dma_vga_rvalid,
+    input   wire  [ 1:0]                        m_axi_dma_vga_rid,
+    input   wire                                vga_clk_25mhz,
+    input   wire                                vga_rstn,
+    output  wire  [ 5:0]                        vga_r,
+    output  wire  [ 5:0]                        vga_g,
+    output  wire  [ 5:0]                        vga_b,
+    output  wire                                vga_hsync,
+    output  wire                                vga_vsync,
+    output  wire                                irq
   );
 
   // var: up_rreq
@@ -113,7 +125,7 @@ module axi_lite_gpio #(
   wire                      up_rack;
   // var: up_raddr
   // uP read bus address
-  wire  [ADDRESS_WIDTH-(BUS_WIDTH/2)-1:0] up_raddr;
+  wire  [32-(4/2)-1:0] up_raddr;
   // var: up_rdata
   // uP read bus request
   wire  [31:0]              up_rdata;
@@ -126,7 +138,7 @@ module axi_lite_gpio #(
   wire                      up_wack;
   // var: up_waddr
   // uP write bus address
-  wire  [ADDRESS_WIDTH-(BUS_WIDTH/2)-1:0] up_waddr;
+  wire  [32-(4/2)-1:0] up_waddr;
   // var: up_wdata
   // uP write bus data
   wire  [31:0]              up_wdata;
@@ -137,7 +149,7 @@ module axi_lite_gpio #(
   //
   // Module instance of up_axi for the AXI Lite bus to the uP bus.
   up_axi #(
-    .AXI_ADDRESS_WIDTH(ADDRESS_WIDTH)
+    .AXI_ADDRESS_WIDTH(32)
   ) inst_up_axi (
     .up_rstn (arstn),
     .up_clk (aclk),
@@ -168,15 +180,12 @@ module axi_lite_gpio #(
     .up_rack(up_rack)
   );
 
-  // Module: inst_up_gpio
+  // Module: inst_up_simple_vga
   //
-  // Module instance of up_gpio.
-  up_gpio #(
-    .ADDRESS_WIDTH(ADDRESS_WIDTH),
-    .BUS_WIDTH(BUS_WIDTH),
-    .GPIO_WIDTH(GPIO_WIDTH),
-    .IRQ_ENABLE(IRQ_ENABLE)
-  ) inst_up_gpio (
+  // Module instance of up_simple_vga.
+  up_simple_vga #(
+    .DEFAULT_BASE_ADDR(DEFAULT_BASE_ADDR)
+  ) inst_up_simple_vga (
     .clk(aclk),
     .rstn(arstn),
     .up_rreq(up_rreq),
@@ -187,9 +196,29 @@ module axi_lite_gpio #(
     .up_wack(up_wack),
     .up_waddr(up_waddr),
     .up_wdata(up_wdata),
-    .irq(irq),
-    .gpio_io_i(gpio_io_i),
-    .gpio_io_o(gpio_io_o),
-    .gpio_io_t(gpio_io_t)
+    .m_axi_dma_vga_aclk(m_axi_dma_vga_aclk),
+    .m_axi_dma_vga_arstn(m_axi_dma_vga_arstn),
+    .m_axi_dma_vga_araddr(m_axi_dma_vga_araddr),
+    .m_axi_dma_vga_arcache(m_axi_dma_vga_arcache),
+    .m_axi_dma_vga_arlen(m_axi_dma_vga_arlen),
+    .m_axi_dma_vga_arprot(m_axi_dma_vga_arprot),
+    .m_axi_dma_vga_arid(m_axi_dma_vga_arid),
+    .m_axi_dma_vga_arready(m_axi_dma_vga_arready),
+    .m_axi_dma_vga_arsize(m_axi_dma_vga_arsize),
+    .m_axi_dma_vga_arvalid(m_axi_dma_vga_arvalid),
+    .m_axi_dma_vga_arburst(m_axi_dma_vga_arburst),
+    .m_axi_dma_vga_rdata(m_axi_dma_vga_rdata),
+    .m_axi_dma_vga_rlast(m_axi_dma_vga_rlast),
+    .m_axi_dma_vga_rready(m_axi_dma_vga_rready),
+    .m_axi_dma_vga_rvalid(m_axi_dma_vga_rvalid),
+    .m_axi_dma_vga_rid(m_axi_dma_vga_rid),
+    .vga_clk_25mhz(vga_clk_25mhz),
+    .vga_rstn(vga_rstn),
+    .vga_r(vga_r),
+    .vga_g(vga_g),
+    .vga_b(vga_b),
+    .vga_hsync(vga_hsync),
+    .vga_vsync(vga_vsync),
+    .irq(irq)
   );
 endmodule

@@ -52,7 +52,7 @@
  *   up_wdata       - uP bus write data
  */
 module up_simple_vga #(
-    parameter DEFAULT_BASE_ADDR = 12'h087
+    parameter DEFAULT_BASE_ADDR = 12'h870
   )
   (
     input   wire                                clk,
@@ -65,22 +65,22 @@ module up_simple_vga #(
     output  wire                                up_wack,
     input   wire  [32-(4/2)-1:0]                up_waddr,
     input   wire  [(4*8)-1:0]                   up_wdata,
-    input   wire                                s_axi_dma_vga_aclk,
-    input   wire                                s_axi_dma_vga_arstn,
-    output  wire  [31:0]                        s_axi_dma_vga_araddr,
-    output  wire  [ 3:0]                        s_axi_dma_vga_arcache,
-    output  wire  [ 7:0]                        s_axi_dma_vga_arlen,
-    output  wire  [ 2:0]                        s_axi_dma_vga_arprot,
-    output  wire  [ 1:0]                        s_axi_dma_vga_arid,
-    input   wire                                s_axi_dma_vga_arready,
-    output  wire  [ 2:0]                        s_axi_dma_vga_arsize,
-    output  wire                                s_axi_dma_vga_arvalid,
-    output  wire  [ 1:0]                        s_axi_dma_vga_arburst,
-    input   wire  [31:0]                        s_axi_dma_vga_rdata,
-    input   wire                                s_axi_dma_vga_rlast,
-    output  wire                                s_axi_dma_vga_rready,
-    input   wire                                s_axi_dma_vga_rvalid,
-    input   wire  [ 1:0]                        s_axi_dma_vga_rid,
+    input   wire                                m_axi_dma_vga_aclk,
+    input   wire                                m_axi_dma_vga_arstn,
+    output  wire  [31:0]                        m_axi_dma_vga_araddr,
+    output  wire  [ 3:0]                        m_axi_dma_vga_arcache,
+    output  wire  [ 7:0]                        m_axi_dma_vga_arlen,
+    output  wire  [ 2:0]                        m_axi_dma_vga_arprot,
+    output  wire  [ 1:0]                        m_axi_dma_vga_arid,
+    input   wire                                m_axi_dma_vga_arready,
+    output  wire  [ 2:0]                        m_axi_dma_vga_arsize,
+    output  wire                                m_axi_dma_vga_arvalid,
+    output  wire  [ 1:0]                        m_axi_dma_vga_arburst,
+    input   wire  [31:0]                        m_axi_dma_vga_rdata,
+    input   wire                                m_axi_dma_vga_rlast,
+    output  wire                                m_axi_dma_vga_rready,
+    input   wire                                m_axi_dma_vga_rvalid,
+    input   wire  [ 1:0]                        m_axi_dma_vga_rid,
     input   wire                                vga_clk_25mhz,
     input   wire                                vga_rstn,
     output  wire  [ 5:0]                        vga_r,
@@ -248,15 +248,15 @@ module up_simple_vga #(
   wire            w_vga_palette_addr_valid;
 
   //dma signals, these are fixed for some.
-  assign s_axi_dma_vga_araddr  = r_vga_araddr;
-  assign s_axi_dma_vga_arcache = 4'b0011; //per vivado
-  assign s_axi_dma_vga_arlen   = 8'hFF;   //1024 bytes (256 beats) per transfer
-  assign s_axi_dma_vga_arprot  = 3'h0;    //per vivado
-  assign s_axi_dma_vga_arsize  = 3'h2;    //4 bytes per transfer
-  assign s_axi_dma_vga_arid    = 2'h0;    //No ID needed, default to 0
-  assign s_axi_dma_vga_arvalid = r_vga_arvalid;
-  assign s_axi_dma_vga_arburst = 2'h1;    // increment burst type (0, 4, 8...)
-  assign s_axi_dma_vga_rready  = r_vga_rready;
+  assign m_axi_dma_vga_araddr  = r_vga_araddr;
+  assign m_axi_dma_vga_arcache = 4'b0011; //per vivado
+  assign m_axi_dma_vga_arlen   = 8'hFF;   //1024 bytes (256 beats) per transfer
+  assign m_axi_dma_vga_arprot  = 3'h0;    //per vivado
+  assign m_axi_dma_vga_arsize  = 3'h2;    //4 bytes per transfer
+  assign m_axi_dma_vga_arid    = 2'h0;    //No ID needed, default to 0
+  assign m_axi_dma_vga_arvalid = r_vga_arvalid;
+  assign m_axi_dma_vga_arburst = 2'h1;    // increment burst type (0, 4, 8...)
+  assign m_axi_dma_vga_rready  = r_vga_rready;
 
   //output signals assigned to registers.
   assign up_rack   = r_up_rack;
@@ -315,9 +315,9 @@ module up_simple_vga #(
             r_up_rdata <= {{27{1'b0}}, r_vga_rready_sync[0], r_status_reg_sync[0]};
           end
           CONTROL_REG: begin
-            r_up_rdata <= {{26{1'b0}}, r_control_reg};;
+            r_up_rdata <= {{26{1'b0}}, r_control_reg};
           end
-          default:begin
+          default: begin
             r_up_rdata <= 0;
           end
         endcase
@@ -338,7 +338,7 @@ module up_simple_vga #(
           CONTROL_REG: begin
             r_control_reg <= up_wdata[5:0];
           end
-          default:begin
+          default: begin
           end
         endcase
       end
@@ -365,8 +365,8 @@ module up_simple_vga #(
       r_vga_vsync[1] <= w_vga_vsync;
       r_vga_vsync[0] <= r_vga_vsync[1];
       
-      r_vga_vsync[1] <= w_vga_vsync;
-      r_vga_vsync[0] <= r_vga_vsync[1];
+      r_vga_hsync[1] <= w_vga_hsync;
+      r_vga_hsync[0] <= r_vga_hsync[1];
       
       r_vga_vblank[1] <= w_vga_vblank;
       r_vga_vblank[0] <= r_vga_vblank[1];
@@ -385,9 +385,9 @@ module up_simple_vga #(
   end
 
   //axi dma input
-  always @(posedge s_axi_dma_vga_aclk)
+  always @(posedge m_axi_dma_vga_aclk)
   begin
-    if(s_axi_dma_vga_arstn == 1'b0)
+    if(m_axi_dma_vga_arstn == 1'b0)
     begin
       r_base_address_sync[0]  <= 12'd0;
       r_base_address_sync[1]  <= 12'd0;
@@ -453,7 +453,7 @@ module up_simple_vga #(
       if(r_control_reg_sync[0][BLANK_OUTPUT_ENABLE])
       begin
         r_addr_start  <= 16'd0;
-        r_page        <= 5'd0;
+        r_page        <= 4'd0;
         r_state       <= SYNC_WAIT;
       end else begin
         case(r_state)
@@ -474,7 +474,7 @@ module up_simple_vga #(
           end
           ADDR_HOLD:
           begin
-            if(s_axi_dma_vga_arready)
+            if(m_axi_dma_vga_arready)
             begin
               r_vga_araddr  <= 32'd0;
               r_vga_arvalid <= 1'b0;
@@ -493,13 +493,13 @@ module up_simple_vga #(
 
             //if its valid, and the id is 0, test this by or'ing all bits in
             //id and inverting. only zero will be 0 flipped to 1.
-            if(s_axi_dma_vga_rvalid && ~(|s_axi_dma_vga_rid) && r_vga_rready)
+            if(m_axi_dma_vga_rvalid && ~(|m_axi_dma_vga_rid) && r_vga_rready)
             begin
               r_vga_addr        <= (r_vga_addr_valid ? r_vga_addr + 14'd1 : r_vga_addr);
-              r_vga_data        <= s_axi_dma_vga_rdata;
+              r_vga_data        <= m_axi_dma_vga_rdata;
               r_vga_addr_valid  <= 1'b1;
               
-              if(s_axi_dma_vga_rlast)
+              if(m_axi_dma_vga_rlast)
               begin
                 r_state       <= WHICH_WAIT;
                 r_vga_rready  <= 1'b0;
@@ -632,8 +632,8 @@ module up_simple_vga #(
     .rd_en(w_vga_addr_valid),
     .rd_data(w_vga_data),
     .rd_addr(w_vga_addr[13:0]),
-    .wr_clk(s_axi_dma_vga_aclk),
-    .wr_rstn(s_axi_dma_vga_arstn),
+    .wr_clk(m_axi_dma_vga_aclk),
+    .wr_rstn(m_axi_dma_vga_arstn),
     .wr_en(r_vga_addr_valid),
     .wr_ben(4'hF),
     .wr_data(r_vga_data),

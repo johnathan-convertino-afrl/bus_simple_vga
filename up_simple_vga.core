@@ -7,13 +7,14 @@ filesets:
   src:
     files:
       - src/up_simple_vga.v : {file_type: verilogSource}
-      - mem/palette_mem.hex : {file_type : user, copyto : .}
+      - mem/palette_mem.hex : {file_type : mem}
       
   tb_cocotb:
     files:
       - tb/tb_cocotb_up.py : {file_type : user, copyto : .}
       - tb/tb_cocotb_up.v : { file_type: verilogSource }
       - tb/VGA_Palette.gpl : {file_type : user, copyto : .}
+      - mem/palette_mem.hex : {file_type : user, copyto : .}
     
   dep:
     depend:
