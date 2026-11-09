@@ -35,7 +35,7 @@
 /*
  * Module: axi_lite_simple_vga
  *
- * AXI Lite based gpio device.
+ * AXI Lite based vga device.
  *
  * Parameters:
  *

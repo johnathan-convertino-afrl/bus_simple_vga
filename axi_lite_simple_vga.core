@@ -13,6 +13,8 @@ filesets:
     files:
       - tb/tb_cocotb_axi_lite.py : {file_type : user, copyto : .}
       - tb/tb_cocotb_axi_lite.v : { file_type: verilogSource }
+      - mem/palette_mem.hex : {file_type : user, copyto : .}
+      - tb/VGA_Palette.gpl : {file_type : user, copyto : .}
     
   dep:
     depend:
@@ -52,6 +54,6 @@ targets:
 parameters:
   DEFAULT_BASE_ADDR:
     datatype    : int
-    default     : 0
+    default     : 0x870
     description : number of bits for address bus
     paramtype   : vlogparam
