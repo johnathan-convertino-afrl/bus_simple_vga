@@ -306,7 +306,7 @@ module up_simple_vga #(
 
         case(up_raddr[3:0])
           BASE_ADDRESS: begin
-            r_up_rdata[31:20] <= {r_base_address, {20{1'b0}}};
+            r_up_rdata <= {r_base_address, {20{1'b0}}};
           end
           PALETTE_DATA: begin
             r_up_rdata <= r_palette_data;
