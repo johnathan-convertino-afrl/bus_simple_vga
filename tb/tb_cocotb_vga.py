@@ -55,8 +55,8 @@ VGA_640x480_60_25Mhz = VGATiming(
 VGA_640x400_70_25Mhz = VGATiming(
     name="640x400@70",
     h_active=640, h_front=16, h_sync=96, h_back=48,
-    v_active=400, v_front=12, v_sync=2, v_back=32,
-    hsync_active=0, vsync_active=0,
+    v_active=400, v_front=12, v_sync=2, v_back=35,
+    hsync_active=0, vsync_active=1,
     pixel_clock_hz=25_000_000,
 )
 
