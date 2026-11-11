@@ -93,20 +93,21 @@ module simple_vga
   //These are in clock ticks.
   //Horizontal
   localparam H_SYNC         = 96;
-  localparam H_BACK_PORCH   = 49;
-  localparam H_FRONT_PORCH  = 15;
+  localparam H_BACK_PORCH   = 48;
+  localparam H_FRONT_PORCH  = 16;
   localparam H_PIXELS_640   = 640;
   localparam H_PIXELS_320   = 320;
   localparam H_CLOCK_CYCLES = 800;
   //These are in horizontal lines
   localparam V_SYNC           = 2;
-  localparam V_BACK_PORCH     = 31;
-  localparam V_BACK_PORCH_320 = 35;
-  localparam V_FRONT_PORCH    = 12;
+  localparam V_BACK_PORCH     = 29;
+  localparam V_BACK_PORCH_320 = 32;
+  localparam V_FRONT_PORCH    = 10;
+  localparam V_FRONT_PORCH_320= 12;
   localparam V_PIXELS_640     = 480;
   localparam V_PIXELS_320     = 200;
-  localparam V_CLOCK_CYCLES   = 525;
-  localparam V_CLOCK_CYCLES_320 = 449;
+  localparam V_CLOCK_CYCLES   = 521;
+  localparam V_CLOCK_CYCLES_320 = 446;
 
   //modes
   // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
@@ -209,12 +210,12 @@ module simple_vga
       r_hblank <= 1'b0;
 
       //only in inactive region
-      if((r_vscan < (r_mode_320p[0] ? V_BACK_PORCH_320 : V_BACK_PORCH) + V_SYNC) || (r_vscan >= V_SYNC + (r_mode_320p[0] ? V_BACK_PORCH_320 + V_PIXELS_320*2 : V_BACK_PORCH + V_PIXELS_640)))
+      if(r_vscan < (r_mode_320p[0] ? V_BACK_PORCH_320 + V_FRONT_PORCH_320 : V_BACK_PORCH + V_FRONT_PORCH) + V_SYNC)
       begin
         r_vblank <= 1'b1;
       end
 
-      if((r_hscan < H_BACK_PORCH + H_SYNC - 1) || (r_hscan >= H_BACK_PORCH + H_SYNC + H_PIXELS_640 - 1))
+      if(r_hscan < H_FRONT_PORCH + H_BACK_PORCH + H_SYNC - 1)
       begin
         r_hblank <= 1'b1;
       end
@@ -229,8 +230,8 @@ module simple_vga
       //counters
       r_hscan <= 10'd0;
       r_vscan <= 10'd0;
-      r_vga_hsync <= 1'b0;
-      r_vga_vsync <= 1'b0;
+      r_vga_hsync <= 1'b1;
+      r_vga_vsync <= 1'b1;
     end else begin
       r_hscan <= r_hscan + 10'd1;
       r_vga_hsync <= 1'b1;
@@ -238,28 +239,35 @@ module simple_vga
 
       if(r_hscan >= H_CLOCK_CYCLES - 1)
       begin
-        r_hscan     <= 10'd0;
-        r_vga_hsync <= 1'b0;
+        r_hscan <= 10'd0;
         r_vscan <= r_vscan + 10'd1;
 
-        if(r_vscan >= V_SYNC - 1)
+        if(r_vscan == (r_mode_320p[0] ? V_FRONT_PORCH_320 : V_FRONT_PORCH) - 1)
+        begin
+          r_vga_vsync <= 1'b0;
+        end
+        
+        if(r_vscan >= (r_mode_320p[0] ? V_FRONT_PORCH_320 : V_FRONT_PORCH) + V_SYNC - 1)
         begin
           r_vga_vsync <= 1'b1;
         end
-
       end
 
       // when hscan is done drawing and the backporch and screen trigger sync for the horizontal sync time.
-      if(r_hscan < H_SYNC - 1)
+      if(r_hscan >= H_FRONT_PORCH - 1)
       begin
         r_vga_hsync <= 1'b0;
       end
+      
+      if(r_hscan >= H_FRONT_PORCH + H_SYNC - 1)
+      begin
+        r_vga_hsync <= 1'b1;
+      end
 
-      // offset by one, and in the case of 320 mode, its 449 not 525
+      // offset by one, and in the case of 320 mode, its 446 not 521
       if((r_vscan >= (r_mode_320p[0] ? V_CLOCK_CYCLES_320 : V_CLOCK_CYCLES)-1) && (r_hscan >= H_CLOCK_CYCLES - 1))
       begin
         r_vscan <= 10'd0;
-        r_vga_vsync <= 1'b0;
       end
     end
   end
@@ -352,19 +360,20 @@ module simple_vga
       end
 
       //the read address is valid the needed number of clock cycles. For palette mode we have two more due to the palette look up.
-      if((r_hscan >= H_BACK_PORCH + H_SYNC - 4 - r_mode_8bit[0]) && (r_hscan < H_BACK_PORCH + H_SYNC + H_PIXELS_640 - 4 - r_mode_8bit[0]))
+      if((r_hscan >= H_FRONT_PORCH + H_BACK_PORCH + H_SYNC - 4 - r_mode_8bit[0]) && (r_hscan < H_FRONT_PORCH + H_BACK_PORCH + H_SYNC + H_PIXELS_640 - 4 - r_mode_8bit[0]))
       begin
         r_rd_addr_valid <= 1'b1;
       end
 
       //in 320 mode the horizontal lines are doubled, and the value is different for 8bit vs 16bit mode. 16bit mode reads more bytes for the same number of pixels.
-      if((r_hscan == H_BACK_PORCH + H_SYNC + H_PIXELS_640) && r_mode_320p)
+      if((r_hscan == H_CLOCK_CYCLES-1) && r_mode_320p[0])
       begin
         r_rd_addr <= (r_vscan[0] ? r_rd_addr - (80 << ~r_mode_8bit[0]) : r_rd_addr);
       end
 
       //once we are no longer displaying any visible lines, reset the counters.
-      if((r_vscan < (r_mode_320p[0] ? V_BACK_PORCH_320 : V_BACK_PORCH ) + V_SYNC) || (r_vscan >= V_SYNC + (r_mode_320p ? V_BACK_PORCH_320 + V_PIXELS_320*2 : V_BACK_PORCH + V_PIXELS_640)))
+      if((r_vscan < (r_mode_320p[0] ? V_BACK_PORCH_320 + V_FRONT_PORCH_320 : V_BACK_PORCH + V_FRONT_PORCH) + V_SYNC - 1) 
+      || (r_vscan >= (r_mode_320p[0] ? V_CLOCK_CYCLES_320 : V_CLOCK_CYCLES)-1))
       begin
         r_rd_addr           <= 18'd0;
         r_rd_addr_valid     <= 1'b0;
