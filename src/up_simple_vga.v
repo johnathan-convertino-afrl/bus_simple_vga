@@ -250,12 +250,12 @@ module up_simple_vga #(
   //dma signals, these are fixed for some.
   assign m_axi_dma_vga_araddr  = r_vga_araddr;
   assign m_axi_dma_vga_arcache = 4'b0011; //per vivado
-  assign m_axi_dma_vga_arlen   = 8'hFF;   //1024 bytes (256 beats) per transfer
+  assign m_axi_dma_vga_arlen   = (r_vga_arvalid ? 8'h0F : 8'h00);   //64 bytes (16 beats) per transfer
   assign m_axi_dma_vga_arprot  = 3'h0;    //per vivado
   assign m_axi_dma_vga_arsize  = 3'h2;    //4 bytes per transfer
   assign m_axi_dma_vga_arid    = 2'h0;    //No ID needed, default to 0
   assign m_axi_dma_vga_arvalid = r_vga_arvalid;
-  assign m_axi_dma_vga_arburst = 2'h1;    // increment burst type (0, 4, 8...)
+  assign m_axi_dma_vga_arburst = (r_vga_arvalid ? 2'h1 : 8'h00);    // increment burst type (0, 4, 8...)
   assign m_axi_dma_vga_rready  = r_vga_rready;
 
   //output signals assigned to registers.
@@ -462,12 +462,12 @@ module up_simple_vga #(
             r_vga_rready  <= 1'b0;
             
             //we have read 256 words from the buffer, trigger a dma request to fill it.
-            if(((r_vga_addr_sync[0][7:0] == 8'd255) && r_vga_dma_line_read[0]) || (r_vga_dma_vblank[0] && (r_page == 4'd0)))
+            if(((r_vga_addr_sync[0][3:0] == 4'd15) && r_vga_dma_line_read[0]) || (r_vga_dma_vblank[0] && (r_page == 4'd0)))
             begin
               r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
               r_vga_arvalid <= 1'b1;
 
-              r_addr_start  <= r_addr_start + 16'd1024; //255 is 1024 bytes requested
+              r_addr_start  <= r_addr_start + 16'd64; //15 is 64 bytes requested
               
               r_state <= ADDR_HOLD;
             end
@@ -504,7 +504,7 @@ module up_simple_vga #(
                 r_state       <= WHICH_WAIT;
                 r_vga_rready  <= 1'b0;
                 
-                if((r_vga_addr + 14'd1) == r_vga_addr_sync[0][7:0])
+                if((r_vga_addr + 14'd1) == r_vga_addr_sync[0][3:0])
                 begin
                   r_state <= TRANSFER_HOLD;
                   r_vga_addr_valid <= 1'b0;
@@ -517,7 +517,7 @@ module up_simple_vga #(
             r_vga_data <= r_vga_data;
             r_vga_rready <= 1'b0;
             
-            if(r_vga_addr != r_vga_addr_sync[0][7:0])
+            if(r_vga_addr != r_vga_addr_sync[0][3:0])
             begin
               r_state <= WHICH_WAIT;
               r_vga_addr_valid <= 1'b1;
@@ -589,7 +589,7 @@ module up_simple_vga #(
               r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
               r_vga_arvalid <= 1'b1;
 
-              r_addr_start  <= r_addr_start + 16'd1024; //255 is 1024 bytes requested
+              r_addr_start  <= r_addr_start + 16'd64; //15 is 64 bytes requested
               
               r_state <= ADDR_HOLD;
             end
