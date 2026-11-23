@@ -407,12 +407,12 @@ module up_simple_vga #(
       r_vga_addr_sync[0]  <= 14'd0;
       r_vga_addr_sync[1]  <= 14'd0;
       
-      r_vga_dma_vsync   <= 2'b00;
-      r_vga_dma_hsync   <= 2'b00;
+      r_vga_dma_vsync   <= 2'b11;
+      r_vga_dma_hsync   <= 2'b11;
       r_vga_dma_line_read <= 2'b00;
       
       r_vga_dma_vblank  <= 2'b00;
-      rr_vga_dma_vsync  <= 1'b0;
+      rr_vga_dma_vsync  <= 1'b1;
     end else begin
       r_state <= r_state;
 
@@ -461,7 +461,7 @@ module up_simple_vga #(
           begin
             r_vga_rready  <= 1'b0;
             
-            //we have read 256 words from the buffer, trigger a dma request to fill it.
+            //we have read 64 words from the buffer, trigger a dma request to fill it.
             if(((r_vga_addr_sync[0][3:0] == 4'd15) && r_vga_dma_line_read[0]) || (r_vga_dma_vblank[0] && (r_page == 4'd0)))
             begin
               r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
@@ -504,7 +504,7 @@ module up_simple_vga #(
                 r_state       <= WHICH_WAIT;
                 r_vga_rready  <= 1'b0;
                 
-                if((r_vga_addr + 14'd1) == r_vga_addr_sync[0][3:0])
+                if((r_vga_addr + 14'd1) == r_vga_addr_sync[0])
                 begin
                   r_state <= TRANSFER_HOLD;
                   r_vga_addr_valid <= 1'b0;
@@ -517,7 +517,7 @@ module up_simple_vga #(
             r_vga_data <= r_vga_data;
             r_vga_rready <= 1'b0;
             
-            if(r_vga_addr != r_vga_addr_sync[0][3:0])
+            if(r_vga_addr != r_vga_addr_sync[0])
             begin
               r_state <= WHICH_WAIT;
               r_vga_addr_valid <= 1'b1;
@@ -542,6 +542,7 @@ module up_simple_vga #(
                     r_state <= SYNC_WAIT;
                     r_page <= 4'd0;
                   end
+                  
                 end
               end
               MODE_VGA_320_16BIT_RGB:
@@ -584,12 +585,14 @@ module up_simple_vga #(
           begin
             r_vga_rready <= 1'b0;
             
-            if((r_vga_dma_vsync[0] == 1'b1) && (rr_vga_dma_vsync == 1'b0))
+            if((r_vga_dma_vsync[0] == ~r_control_reg_sync[0][MODE_320P]) && (rr_vga_dma_vsync == r_control_reg_sync[0][MODE_320P]))
             begin
-              r_vga_araddr  <= {r_base_address_sync[0], r_page, r_addr_start};
+              r_vga_araddr  <= {r_base_address_sync[0], 20'd0};
               r_vga_arvalid <= 1'b1;
+              
+              r_page <= 4'd0;
 
-              r_addr_start  <= r_addr_start + 16'd64; //15 is 64 bytes requested
+              r_addr_start <= 16'd64; //15 is 64 bytes requested
               
               r_state <= ADDR_HOLD;
             end

@@ -45,3 +45,12 @@ targets:
       vcs_options: [-timescale=1ns/1ns]
     filesets_append: [tb_cocotb]
     toplevel: tb_cocotb
+    parameters:
+      - NUMBER_OF_FRAMES
+      
+parameters:
+  NUMBER_OF_FRAMES:
+    datatype    : int
+    default     : 1
+    description : number of frames to capture in each test (default 1).
+    paramtype   : vlogparam

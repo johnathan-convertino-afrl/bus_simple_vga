@@ -62,7 +62,9 @@
  *   data_read_active   - Active high to indicate palette or read for data is active from its associated buffer.
  *   line_read          - Active high to indicate the line is being read and it is the last time it will be read for 320p
  */
-module tb_cocotb
+module tb_cocotb #(
+    parameter NUMBER_OF_FRAMES = 1
+  )
   (
     input           clk,
     input           rstn,

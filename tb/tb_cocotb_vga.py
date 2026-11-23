@@ -47,7 +47,7 @@ from cocotbext.vga import VGACapture, VGATiming, VGASignals, Frame
 VGA_640x480_60_25Mhz = VGATiming(
     name="640x480@60",
     h_active=640, h_front=16, h_sync=96, h_back=48,
-    v_active=480, v_front=10, v_sync=2, v_back=29,
+    v_active=480, v_front=10, v_sync=2, v_back=33,
     hsync_active=0, vsync_active=0,
     pixel_clock_hz=25_000_000,
 )
@@ -372,13 +372,13 @@ async def vga_8bit_320(dut):
 
     vga_cap.start()
 
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
 
     vga_cap.save_gif()
 
     # vga_cap.stop()
-
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # Function: vga_16bit_320
 # Coroutine that is identified as a test routine. Output VGA using
@@ -407,13 +407,13 @@ async def vga_16bit_320(dut):
 
     vga_cap.start()
 
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
 
     vga_cap.save_gif()
 
     # vga_cap.stop()
-
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # Function: vga_16bit_640
 # Coroutine that is identified as a test routine. Output VGA using
@@ -442,13 +442,13 @@ async def vga_16bit_640(dut):
 
     vga_cap.start()
 
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
 
     vga_cap.save_gif()
 
     # vga_cap.stop()
-
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # Function: vga_8bit_640
 # Coroutine that is identified as a test routine. Output VGA using
@@ -476,14 +476,14 @@ async def vga_8bit_640(dut):
     vga_cap = VGACapture(dut.clk, SIMPLE_VGA_SIG, VGA_640x480_60_25Mhz, out_dir="frame_cap", name="640x480_8bit")
 
     vga_cap.start()
-
-    frames = await vga_cap.wait_for_frames(1)
+    
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
 
     vga_cap.save_gif()
 
     # vga_cap.stop()
-
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # Function: vga_disabled
 # Coroutine that is identified as a test routine. Output VGA using
