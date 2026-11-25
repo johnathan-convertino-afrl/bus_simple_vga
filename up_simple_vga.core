@@ -50,8 +50,15 @@ targets:
     toplevel: tb_cocotb
     parameters:
       - DEFAULT_BASE_ADDR
+      - NUMBER_OF_FRAMES
       
 parameters:
+  NUMBER_OF_FRAMES:
+    datatype    : int
+    default     : 10
+    description : number of frames to capture in each test (default 1).
+    paramtype   : vlogparam
+    
   DEFAULT_BASE_ADDR:
     datatype    : int
     default     : 0

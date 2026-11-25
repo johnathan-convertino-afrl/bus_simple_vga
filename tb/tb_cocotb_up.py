@@ -298,11 +298,11 @@ async def test_16bit_640_default(dut):
     
     vga_cap.start()
     
-    frames = await vga_cap.wait_for_frames(10)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
     
     vga_cap.save_gif()
     
-    for i in range(0, 10):
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
       frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
     
 # Function: test_8bit_640_default
@@ -334,11 +334,12 @@ async def test_8bit_640_default(dut):
     
     vga_cap.start()
     
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
     
     vga_cap.save_gif()
     
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
     
 # Function: test_16bit_320_default
 # Coroutine that is identified as a test routine.
@@ -369,11 +370,11 @@ async def test_16bit_320_default(dut):
     
     vga_cap.start()
     
-    frames = await vga_cap.wait_for_frames(10)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
     
     vga_cap.save_gif()
     
-    for i in range(0, 10):
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
       frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
     
 # Function: test_8bit_320_default
@@ -405,11 +406,12 @@ async def test_8bit_320_default(dut):
     
     vga_cap.start()
     
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
     
     vga_cap.save_gif()
     
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
 
 # Function: test_blank
 # Coroutine that is identified as a test routine.
@@ -438,11 +440,12 @@ async def test_blank(dut):
     
     vga_cap.start()
     
-    frames = await vga_cap.wait_for_frames(1)
+    frames = await vga_cap.wait_for_frames(dut.NUMBER_OF_FRAMES.value)
     
     vga_cap.save_gif()
     
-    frames[0].assert_matches(GEN_IMAGE, tolerance = 0)
+    for i in range(0, dut.NUMBER_OF_FRAMES.value):
+      frames[i].assert_matches(GEN_IMAGE, tolerance = 0)
     
     
 # Function: test_vblank_irq

@@ -52,7 +52,8 @@
  *   up_wdata       - uP bus write data
  */
 module tb_cocotb#(
-    parameter DEFAULT_BASE_ADDR = 12'h087
+    parameter DEFAULT_BASE_ADDR = 12'h087,
+    parameter NUMBER_OF_FRAMES = 10
   )
   (
     input   wire                                clk,
