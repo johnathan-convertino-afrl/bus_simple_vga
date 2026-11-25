@@ -406,7 +406,7 @@ module up_simple_vga #(
       r_vga_addr_sync[1]  <= 14'd0;
       rr_vga_addr_sync    <= 14'd0;
       
-      r_vga_vblank        <= 2'b11;
+      r_vga_dma_vblank    <= 2'b11;
       r_vga_dma_vsync     <= 2'b11;
       r_vga_dma_line_read <= 3'b000;
       
@@ -417,8 +417,8 @@ module up_simple_vga #(
       r_vga_arvalid <= r_vga_arvalid;
       r_vga_araddr  <= r_vga_araddr;
       
-      r_vga_vblank[1] <= w_vga_vblank;
-      r_vga_vblank[0] <= r_vga_vblank[1];
+      r_vga_dma_vblank[1] <= w_vga_vblank;
+      r_vga_dma_vblank[0] <= r_vga_dma_vblank[1];
       
       r_base_address_sync[1] <= r_base_address;
       r_base_address_sync[0] <= r_base_address_sync[1];
@@ -437,8 +437,6 @@ module up_simple_vga #(
       
       r_vga_addr_sync[1] <= w_vga_addr[13:0];
       r_vga_addr_sync[0] <= r_vga_addr_sync[1];
-      
-      // rr_vga_addr_sync <= ((~r_vga_dma_line_read[0] | ~r_control_reg_sync[0][MODE_320P] | r_vga_vblank[0]) ? r_vga_addr_sync[0] : rr_vga_addr_sync);
       
       r_addr_math <= ({1'b0, r_vga_addr_sync[0]} - {1'b0, r_addr_start[15:2]}) & ROLLOVER_MASK;
       
@@ -506,7 +504,7 @@ module up_simple_vga #(
         end
         REQUEST:
         begin
-          if((r_addr_math >= (DMA_REQUEST_LEN/4) && (r_vga_dma_line_read[0] | r_vga_vblank[0])))
+          if((r_addr_math >= (DMA_REQUEST_LEN/4) && (r_vga_dma_line_read[0] | r_vga_dma_vblank[0])))
           begin
             r_state <= AR_WAIT;
             
