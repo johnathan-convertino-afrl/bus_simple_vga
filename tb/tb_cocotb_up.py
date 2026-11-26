@@ -290,7 +290,7 @@ async def test_16bit_640_default(dut):
     
     axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
     
-    axi_ram.write(0x0000, GEN_PIXELS)
+    axi_ram.write(dut.DEFAULT_BASE_ADDR.value << 20, GEN_PIXELS)
     
     SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
     
@@ -326,7 +326,7 @@ async def test_8bit_640_default(dut):
     
     axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
     
-    axi_ram.write(0x0000, GEN_PIXELS)
+    axi_ram.write(dut.DEFAULT_BASE_ADDR.value << 20, GEN_PIXELS)
     
     SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
     
@@ -362,7 +362,7 @@ async def test_16bit_320_default(dut):
     
     axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
     
-    axi_ram.write(0x0000, GEN_PIXELS)
+    axi_ram.write(dut.DEFAULT_BASE_ADDR.value << 20, GEN_PIXELS)
     
     SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
     
@@ -398,7 +398,7 @@ async def test_8bit_320_default(dut):
     
     axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
     
-    axi_ram.write(0x0000, GEN_PIXELS)
+    axi_ram.write(dut.DEFAULT_BASE_ADDR.value << 20, GEN_PIXELS)
     
     SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
     
@@ -614,71 +614,71 @@ async def test_status_page(dut):
     
     await Timer(100, units="ns")
     
-# # Function: test_8bit_320_palette_swap
-# # Coroutine that is identified as a test routine.
-# # ADDRESS MAP FOR uP: 0=0,4=1,8=2,C=3
-# #
-# # Parameters:
-# #   dut - Device under test passed from cocotb.
-# @cocotb.test()
-# async def test_8bit_320_palette_swap(dut):
-#   
-#     GEN_VGA = None
-#     GEN_REG = None
-#     GEN_BLUE = None
-#     GEN_GREEN = None
-# 
-#     start_clock(dut)
-# 
-#     await reset_dut(dut)
-# 
-#     up_master = upMaster(dut, "up", dut.clk, dut.rstn)
-#     
-#     await gen_pixel_data_8bit_320(dut)
-#     
-#     GEN_VGA = GEN_IMAGE
-#     
-#     await up_master.write(3, 0x00000018)
-#     
-#     axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
-#     
-#     axi_ram.write(0x0000, GEN_PIXELS)
-#     
-#     SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
-#     
-#     vga_cap = VGACapture(dut.vga_clk_25mhz, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200_8bit_palette_swap")
-#     
-#     vga_cap.start()
-#     
-#     await RisingEdge(dut.vga_vsync)
-#     
-#     while(vga_cap.frame_count < 5):
-#       await FallingEdge(dut.vga_vsync)
-#       
-#       if(vga_cap.frame_count == 1):
-#         await gen_pixel_data_8bit_320(dut, 0xFF0000)
-#         GEN_RED = GEN_IMAGE
-#         
-#       if(vga_cap.frame_count == 2):
-#         await gen_pixel_data_8bit_320(dut, 0x00FF00)
-#         GEN_GREEN = GEN_IMAGE
-#         
-#       if(vga_cap.frame_count == 3):
-#         await gen_pixel_data_8bit_320(dut, 0x0000FF)
-#         GEN_BLUE = GEN_IMAGE
-#       
-#       for i in range(0, 256):
-#         await up_master.write(1, int.from_bytes(GEN_PALETTE[i*3:i*3+3], byteorder='big', signed = False) | i << 24)
-#     
-#     frames = await vga_cap.wait_for_frames(5)
-#     
-#     vga_cap.save_gif()
-#     
-#     frames[0].assert_matches(GEN_VGA,   tolerance = 0)
-#     frames[1].assert_matches(GEN_VGA,   tolerance = 0)
-#     frames[2].assert_matches(GEN_RED,   tolerance = 0)
-#     frames[3].assert_matches(GEN_GREEN, tolerance = 0)
-#     frames[4].assert_matches(GEN_BLUE,  tolerance = 0)
+# Function: test_8bit_320_palette_swap
+# Coroutine that is identified as a test routine.
+# ADDRESS MAP FOR uP: 0=0,4=1,8=2,C=3
+#
+# Parameters:
+#   dut - Device under test passed from cocotb.
+@cocotb.test()
+async def test_8bit_320_palette_swap(dut):
+  
+    GEN_VGA = None
+    GEN_REG = None
+    GEN_BLUE = None
+    GEN_GREEN = None
+
+    start_clock(dut)
+
+    await reset_dut(dut)
+
+    up_master = upMaster(dut, "up", dut.clk, dut.rstn)
+    
+    await gen_pixel_data_8bit_320(dut)
+    
+    GEN_VGA = GEN_IMAGE
+    
+    await up_master.write(3, 0x00000018)
+    
+    axi_ram = AxiRamRead(AxiReadBus.from_prefix(dut, "m_axi_dma_vga"), dut.m_axi_dma_vga_aclk, dut.m_axi_dma_vga_arstn, reset_active_level=False, size=2**32)
+    
+    axi_ram.write(dut.DEFAULT_BASE_ADDR.value << 20, GEN_PIXELS)
+    
+    SIMPLE_VGA_SIG = VGASignals(hsync = dut.vga_hsync, vsync = dut.vga_vsync, red = dut.vga_r, green = dut.vga_g, blue = dut.vga_b, red_width = 6, green_width = 6, blue_width = 6)
+    
+    vga_cap = VGACapture(dut.vga_clk_25mhz, SIMPLE_VGA_SIG, VGA_640x400_70_25Mhz, out_dir="frame_cap", name="320x200_8bit_palette_swap")
+    
+    vga_cap.start()
+    
+    await RisingEdge(dut.vga_vsync)
+    
+    while(vga_cap.frame_count < 5):
+      await FallingEdge(dut.vga_vsync)
+      
+      if(vga_cap.frame_count == 1):
+        await gen_pixel_data_8bit_320(dut, 0xFF0000)
+        GEN_RED = GEN_IMAGE
+        
+      if(vga_cap.frame_count == 2):
+        await gen_pixel_data_8bit_320(dut, 0x00FF00)
+        GEN_GREEN = GEN_IMAGE
+        
+      if(vga_cap.frame_count == 3):
+        await gen_pixel_data_8bit_320(dut, 0x0000FF)
+        GEN_BLUE = GEN_IMAGE
+      
+      for i in range(0, 256):
+        await up_master.write(1, int.from_bytes(GEN_PALETTE[i*3:i*3+3], byteorder='big', signed = False) | i << 24)
+    
+    frames = await vga_cap.wait_for_frames(5)
+    
+    vga_cap.save_gif()
+    
+    frames[0].assert_matches(GEN_VGA,   tolerance = 0)
+    frames[1].assert_matches(GEN_VGA,   tolerance = 0)
+    frames[2].assert_matches(GEN_RED,   tolerance = 0)
+    frames[3].assert_matches(GEN_GREEN, tolerance = 0)
+    frames[4].assert_matches(GEN_BLUE,  tolerance = 0)
 
 # Function: in_reset
 # Coroutine that is identified as a test routine. This routine tests if device stays

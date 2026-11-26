@@ -143,16 +143,20 @@ module up_simple_vga #(
   //  <SYNC_WAIT>  - d3
   //  <AR_WAIT>    - d1
   //  <REQUEST>    - d0
+  //  <BLANK_WAIT> - d2
 
   // State: SYNC_WAIT
   // In this state core will wait for the vsync pulse to go low to high to start first page fill.
-  localparam SYNC_WAIT  = 2'd3;
+  localparam SYNC_WAIT    = 2'd3;
   // State: AR_WAIT
   // In this state core will wait for ready for address assertion.
   localparam AR_WAIT      = 2'd1;
   // State: REQUEST
   // In this state core will make data requests till all pages are done based on VGA core usage.
   localparam REQUEST      = 2'd0;
+  // State: BLANK_WAIT
+  // In this state core will wait for blank to go to going back to requests
+  localparam BLANK_WAIT   = 2'd2;
   
   //modes
   // 0th bit is 8bit mode active, 1s bit is 320 mode active. (both active is 13H).
@@ -207,7 +211,7 @@ module up_simple_vga #(
   reg             rr_vga_hsync;
   reg             rr_vga_vblank;
   reg             rr_vga_dma_vsync;
-  reg   [13:0]    rr_vga_addr_sync;
+  reg   [17-DMA_REQUEST_BITS:0]    rr_vga_addr_sync;
   //vga clk to whatever
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_vsync;
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_hsync;
@@ -216,12 +220,13 @@ module up_simple_vga #(
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_hsync;
   (* ASYNC_REG = "TRUE" *) reg   [ 1:0]    r_vga_dma_vblank;
   (* ASYNC_REG = "TRUE" *) reg   [ 2:0]    r_vga_dma_line_read;
-  (* ASYNC_REG = "TRUE" *) reg   [13:0]    r_vga_addr_sync[1:0];
+  (* ASYNC_REG = "TRUE" *) reg   [17-DMA_REQUEST_BITS:0]    r_vga_addr_sync[1:0];
   
   //DMA reg
+  reg             r_addr_diff;
   reg   [ 3:0]    r_page;
   reg   [15:0]    r_addr_start;
-  reg   [14:0]    r_addr_math;
+  // reg   [17-DMA_REQUEST_BITS:0]    r_addr_math;
   
   //wire connections
   //vga
@@ -242,7 +247,7 @@ module up_simple_vga #(
   //dma signals, these are fixed for some.
   assign m_axi_dma_vga_araddr  = r_vga_araddr;
   assign m_axi_dma_vga_arcache = 4'b0011; //per vivado
-  assign m_axi_dma_vga_arlen   = (r_vga_arvalid ? {{8-DMA_REQUEST_BITS{1'b0}},{{DMA_REQUEST_BITS{1'b1}}}} : 8'h00);   //64 bytes (16 beats) per transfer
+  assign m_axi_dma_vga_arlen   = (r_vga_arvalid ? {{8-DMA_REQUEST_BITS{1'b0}},{DMA_REQUEST_BITS{1'b1}}} : 8'h00);   //64 bytes (16 beats) per transfer
   assign m_axi_dma_vga_arprot  = 3'h0;    //per vivado
   assign m_axi_dma_vga_arsize  = 3'h2;    //4 bytes per transfer
   assign m_axi_dma_vga_arid    = 2'h0;    //No ID needed, default to 0
@@ -281,13 +286,16 @@ module up_simple_vga #(
       r_up_rack   <= 1'b0;
       r_up_wack   <= 1'b0;
       r_up_rdata  <= r_up_rdata;
+      
+      r_base_address  <= r_base_address;
+      r_control_reg   <= r_control_reg;
 
       r_up_rack <= up_rreq;
 
       r_palette_valid <= 1'b0;
 
       //register and cross clock domains for control signals.
-      r_status_reg_sync[1] <= {w_vga_data_read_active, w_vga_hblank, w_vga_vblank, ~w_vga_vsync};
+      r_status_reg_sync[1] <= {w_vga_data_read_active, w_vga_hblank, w_vga_vblank, w_vga_vsync ^ ~r_control_reg[MODE_320P]};
       r_status_reg_sync[0] <= r_status_reg_sync[1];
       
       r_vga_rready_sync[1] <= r_vga_rready;
@@ -392,9 +400,10 @@ module up_simple_vga #(
       r_control_reg_sync[0]   <= 5'd0;
       r_control_reg_sync[1]   <= 5'd0;
       
-      r_addr_math       <= 15'd0;
+      // r_addr_math       <= {17-DMA_REQUEST_BITS{1'b0}};
+      r_addr_diff       <= 1'b0;
       
-      r_state        <= SYNC_WAIT;
+      r_state           <= SYNC_WAIT;
       
       r_page            <= 4'd0;
       r_addr_start      <= 16'd0;
@@ -402,17 +411,18 @@ module up_simple_vga #(
       r_vga_araddr      <= 32'd0;
       r_vga_arvalid     <= 1'b0;
       
-      r_vga_addr_sync[0]  <= 14'd0;
-      r_vga_addr_sync[1]  <= 14'd0;
-      rr_vga_addr_sync    <= 14'd0;
+      r_vga_addr_sync[0]  <= {17-DMA_REQUEST_BITS{1'b0}};
+      r_vga_addr_sync[1]  <= {17-DMA_REQUEST_BITS{1'b0}};
+      rr_vga_addr_sync    <= {17-DMA_REQUEST_BITS{1'b0}};
       
-      r_vga_dma_vblank    <= 2'b11;
+      r_vga_dma_vblank    <= 2'b00;
       r_vga_dma_vsync     <= 2'b11;
       r_vga_dma_line_read <= 3'b000;
       
       rr_vga_dma_vsync  <= 1'b1;
     end else begin
       r_state <= r_state;
+      r_page  <= r_page;
       
       r_vga_arvalid <= r_vga_arvalid;
       r_vga_araddr  <= r_vga_araddr;
@@ -435,10 +445,12 @@ module up_simple_vga #(
       
       rr_vga_dma_vsync <= r_vga_dma_vsync[0];
       
-      r_vga_addr_sync[1] <= w_vga_addr[13:0];
+      r_vga_addr_sync[1] <= w_vga_addr[17:DMA_REQUEST_BITS];
       r_vga_addr_sync[0] <= r_vga_addr_sync[1];
       
-      r_addr_math <= ({1'b0, r_vga_addr_sync[0]} - {1'b0, r_addr_start[15:2]}) & ROLLOVER_MASK;
+      // r_addr_math <= (r_vga_dma_vblank[0] ? {17-DMA_REQUEST_BITS{1'b0}} : r_vga_addr_sync[0] - {r_page-4'd1, r_addr_start[15:DMA_REQUEST_BITS+2]});
+      
+      r_addr_diff <= r_vga_addr_sync[0] != {r_page-4'd1, r_addr_start[15:DMA_REQUEST_BITS+2]};
       
       case(r_state)
         SYNC_WAIT:
@@ -455,13 +467,10 @@ module up_simple_vga #(
         end
         AR_WAIT:
         begin
-          r_vga_arvalid <= r_vga_arvalid;
-          r_vga_araddr  <= r_vga_araddr;
-          
           if(m_axi_dma_vga_arready)
           begin
-            r_state <= (r_vga_vblank[0] && (r_page > 4'd0) ? AR_WAIT : REQUEST);
-            
+            r_state <= (r_vga_dma_vblank[0] && (r_page > 4'd0) ? BLANK_WAIT : REQUEST);
+          
             r_vga_arvalid <= 1'b0;
             r_vga_araddr  <= 32'd0;
           
@@ -500,11 +509,14 @@ module up_simple_vga #(
             end
             endcase
           end
-          
+        end
+        BLANK_WAIT:
+        begin
+          r_state <= (r_vga_dma_vblank[0] ? BLANK_WAIT : REQUEST);
         end
         REQUEST:
         begin
-          if((r_addr_math >= (DMA_REQUEST_LEN/4) && (r_vga_dma_line_read[0] | r_vga_dma_vblank[0])))
+          if(r_addr_diff && r_vga_dma_line_read[0])
           begin
             r_state <= AR_WAIT;
             
