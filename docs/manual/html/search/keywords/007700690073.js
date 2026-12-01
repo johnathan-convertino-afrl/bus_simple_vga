@@ -1,1 +1,0 @@
-﻿NDSearch.OnPrefixDataLoaded("wis",["Module","File"],[["wishbone_standard_gpio",,[[,,,,0,"File:wishbone_standard_gpio.v:wishbone_standard_gpio","SystemVerilogModule:wishbone_standard_gpio"],[,"wishbone_standard_gpio.v",,,1,"File:wishbone_standard_gpio.v:wishbone_standard_gpio.v"]]]]);

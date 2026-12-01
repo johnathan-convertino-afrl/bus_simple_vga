@@ -448,8 +448,6 @@ module up_simple_vga #(
       r_vga_addr_sync[1] <= w_vga_addr[17:DMA_REQUEST_BITS];
       r_vga_addr_sync[0] <= r_vga_addr_sync[1];
       
-      // r_addr_math <= (r_vga_dma_vblank[0] ? {17-DMA_REQUEST_BITS{1'b0}} : r_vga_addr_sync[0] - {r_page-4'd1, r_addr_start[15:DMA_REQUEST_BITS+2]});
-      
       r_addr_diff <= r_vga_addr_sync[0] != {r_page-4'd1, r_addr_start[15:DMA_REQUEST_BITS+2]};
       
       case(r_state)

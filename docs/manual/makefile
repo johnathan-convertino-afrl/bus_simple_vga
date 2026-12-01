@@ -1,4 +1,4 @@
-PROJECT_NAME := bus_gpio
+PROJECT_NAME := bus_simple_vga
 
 MK_DIR := makefiles
 
