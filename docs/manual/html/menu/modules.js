@@ -1,0 +1,1 @@
+﻿NDMenu.OnSectionLoaded("modules.js",[[1,"axi_lite_simple_vga"],[1,"dut"],[1,"inst_up_axi"],[1,"inst_up_simple_vga"],[1,"simple_vga"],[1,"tb_cocotb"],[1,"up_simple_vga"]]);

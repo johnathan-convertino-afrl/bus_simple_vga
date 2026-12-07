@@ -1,0 +1,1 @@
+﻿NDFramePage.OnPageTitleLoaded("SystemVerilogModule:inst_up_axi","inst_up_axi");NDSummary.OnSummaryLoaded("SystemVerilogModule:inst_up_axi",[["SystemVerilog","SystemVerilog"]],[["Modules","Module"]],[[157,0,0,"inst_up_axi"]]);

@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("axi",["Module","File"],[["axi_lite_simple_vga",,[[,,,,0,"File:axi_lite_simple_vga.v:axi_lite_simple_vga","SystemVerilogModule:axi_lite_simple_vga"],[,"axi_lite_simple_vga.v",,,1,"File:axi_lite_simple_vga.v:axi_lite_simple_vga.v"]]]]);

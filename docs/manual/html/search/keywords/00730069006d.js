@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("sim",["Module","File"],[["simple_vga",,[[,,,,0,"File:simple_vga.v:simple_vga","SystemVerilogModule:simple_vga"],[,"simple_vga.v",,,1,"File:simple_vga.v:simple_vga.v"]]]]);

@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("pal",["RegisterAddress"],[["PALETTE_DATA",,[["up_simple_vga",,,,0,"File:up_simple_vga.v:up_simple_vga.PALETTE_DATA","SystemVerilogModule:up_simple_vga:PALETTE_DATA"]]]]);

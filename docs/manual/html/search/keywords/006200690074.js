@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("bit",["RegisterBit"],[["Bits",,[["up_simple_vga","Control Register Bits",,,0,"File:up_simple_vga.v:up_simple_vga.Control_Register_Bits","SystemVerilogModule:up_simple_vga:Control_Register_Bits"]]]]);

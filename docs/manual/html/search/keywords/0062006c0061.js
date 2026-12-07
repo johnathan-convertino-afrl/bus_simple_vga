@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("bla",["RegisterBit"],[["BLANK_OUTPUT_ENABLE",,[["up_simple_vga",,,,0,"File:up_simple_vga.v:up_simple_vga.BLANK_OUTPUT_ENABLE","SystemVerilogModule:up_simple_vga:BLANK_OUTPUT_ENABLE"]]]]);

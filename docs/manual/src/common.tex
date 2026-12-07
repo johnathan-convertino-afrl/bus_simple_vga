@@ -27,9 +27,12 @@
 \subsection{Introduction}
 
 \par
-BUS GPIO is a core for interfacing over generic input/output to a bus of choice. The data can then be accessed over a BUS,
-currently AXI lite or Wishbone Standard, and processed as needed. All input and output over the bus goes out directly to the IO.
-The following is information on how to use the device in an FPGA, software, and in simulation.
+BUS SIMPLE VGA is a VGA core for reading a framebuffer in memory into a page buffer within the core. This can run in a 16 bit color
+5r6g5b mode with direct pixels from memory. An alternate 8 bit 256 color mode is available with palette swap. The palette defaults
+to IBM VGA. It supports 640x480@60 resolution with a 25 Mhz pixel clock. It also supports a 640x400(320x200)@70 resolution with
+the same pixel clock. This can be changed on the fly. In 8 bit 320x200 mode the core is super efficent with data and fills
+its internal page buffer with one full frame at the end of the vsync signal. All pixel data is transfered over a AXI read only
+interface intended for DMA operation.
 
 \subsection{Dependencies}
 
@@ -42,32 +45,29 @@ The following are the dependencies of the cores.
   \item cocotb (simulation)
 \end{itemize}
 
-\input{src/fusesoc/depend_axi_lite_gpio.tex}
+\input{src/fusesoc/depend_axi_lite_simple_vga.tex}
 
-\input{src/fusesoc/depend_wishbone_standard_gpio.tex}
-
-\input{src/fusesoc/depend_up_gpio.tex}
+\input{src/fusesoc/depend_up_simple_vga.tex}
 
 \subsection{In a Project}
 \par
-First, pick a core that matches the target bus in question. Then connect the BUS GPIO core to that bus. Once this is complete the GPIO pins will need
-to be routed.
+This core is only available for AXI lite at the moment. This is due to it also having a AXI read interface for DMA transfers. Output
+is a 18 bit to replicate the original IBM VGA standard.
 
 \section{Architecture}
 \par
 This core is made up of other cores that are documented in detail in there source. The cores this is made up of are the,
 \begin{itemize}
   \item \textbf{up\_axi} An AXI Lite to uP converter core (see core for documentation).
-  \item \textbf{up\_wishbone\_standard} A wishbone standard to uP converter core (see core for documentation).
-  \item \textbf{up\_gpio} Takes uP bus and coverts it to interface with general purpose input/output (see module documentation for information \ref{Module Documentation}).
+  \item \textbf{up\_simple\_vga} Takes uP bus and intergaces general purpose registers to alter VGA core states (see module documentation for information \ref{Module Documentation}).
 \end{itemize}
 
-For register documentation please see up\_gpio in \ref{Module Documentation}
+For register documentation please see up\_simple\_vga in \ref{Module Documentation}
 
 \section{Building}
 
 \par
-The BUS GPIO is written in Verilog 2001. It should synthesize in any modern FPGA software. The core comes as a fusesoc packaged core and can be included in any other core. Be sure to make sure you have meet the dependencies listed in the previous section. Linting is performed by verible using the lint target.
+The BUS SIMPLE VGA is written in Verilog 2001. It should synthesize in any modern FPGA software. The core comes as a fusesoc packaged core and can be included in any other core. Be sure to make sure you have meet the dependencies listed in the previous section. Linting is performed by verible using the lint target.
 
 \subsection{fusesoc}
 \par
@@ -77,19 +77,15 @@ a system and should be integrated into a fusesoc based system. Simulations are s
 
 \subsection{Source Files}
 
-\input{src/fusesoc/files_axi_lite_gpio.tex}
+\input{src/fusesoc/files_axi_lite_simple_vga.tex}
 
-\input{src/fusesoc/files_wishbone_standard_gpio.tex}
-
-\input{src/fusesoc/files_up_gpio.tex}
+\input{src/fusesoc/files_up_simple_vga.tex}
 
 \subsection{Targets}
 
-\input{src/fusesoc/targets_axi_lite_gpio.tex}
+\input{src/fusesoc/targets_axi_lite_simple_vga.tex}
 
-\input{src/fusesoc/targets_wishbone_standard_gpio.tex}
-
-\input{src/fusesoc/targets_up_gpio.tex}
+\input{src/fusesoc/targets_up_simple_vga.tex}
 
 \subsection{Directory Guide}
 
@@ -116,25 +112,25 @@ There are a few different simulations that can be run for this core.
 
 \subsection{cocotb}
 \par
-Cocotb is the only method for simulating the various interations of the bus\_GPIO core. At the moment there is a
-axi\_lite, wishbone\_standard, and uP based versions. This is currently set to use icarus as the sim tool for cocotb.
+Cocotb is the only method for simulating the various interations of the BUS SIMPLE VGA core. At the moment there is a
+axi\_lite, and uP based versions. This is currently set to use icarus as the sim tool for cocotb.
 
 \par
 To run the wishbone sim use the command below.
 \begin{lstlisting}[language=bash]
-fusesoc run --target sim_cocotb AFRL:device:wishbone_standard_gpio:1.0.0
+fusesoc run --target sim_cocotb AFRL:device:axi_lite_simple_vga:1.0.0
 \end{lstlisting}
 
 \par
 To run the axi\_lite sim use the command below.
 \begin{lstlisting}[language=bash]
-fusesoc run --target sim_cocotb AFRL:device:axi_lite_gpio:1.0.0
+fusesoc run --target sim_cocotb AFRL:device:axi_lite_simple_vga:1.0.0
 \end{lstlisting}
 
 \par
 To run the uP sim use the command below.
 \begin{lstlisting}[language=bash]
-fusesoc run --target sim_cocotb AFRL:device:up_gpio:1.0.0
+fusesoc run --target sim_cocotb AFRL:device:up_simple_vga:1.0.0
 \end{lstlisting}
 
 \newpage
@@ -142,20 +138,16 @@ fusesoc run --target sim_cocotb AFRL:device:up_gpio:1.0.0
 \section{Module Documentation} \label{Module Documentation}
 
 \par
-up\_gpio is the module that provides the general purpose input/output.
+up\_simple\_vga is the module that provides the general purpose VGA interface for register manipulation.
 The uP bus is the microprocessor bus based on Analog Devices design. It resembles a APB bus in design,
 and is the bridge to other buses BUS UART can use. This makes changing for AXI Lite, to Wishbone to whatever
 quick and painless.
 
 \par
-axi\_lite\_gpio module adds a AXI Lite to uP (microprocessor) bus converter. The converter is
+axi\_lite\_simple\_vga module adds a AXI Lite to uP (microprocessor) bus converter. The converter is
 from Analog Devices.
-
-\par
-wishbone\_standard\_gpio module adds a Wishbone Standard to uP (microprocessor) bus converter. This
-converter was designed for Wishbone Standard only, NOT pipelined.
 
 \vspace{15mm}
 \par
-The next sections document these modules in great detail. up\_gpio contains the register map explained, and what the various bits do.
+The next sections document these modules in detail. up\_simple\_vga contains the register map explained, and what the various bits do.
 

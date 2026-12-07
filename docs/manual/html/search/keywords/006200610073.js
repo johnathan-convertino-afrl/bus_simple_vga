@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("bas",["RegisterAddress"],[["BASE_ADDRESS",,[["up_simple_vga",,,,0,"File:up_simple_vga.v:up_simple_vga.BASE_ADDRESS","SystemVerilogModule:up_simple_vga:BASE_ADDRESS"]]]]);

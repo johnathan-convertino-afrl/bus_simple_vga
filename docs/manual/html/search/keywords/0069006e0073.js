@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("ins",["Module"],[["inst_up_axi",,[[,,,,0,"File:axi_lite_simple_vga.v:inst_up_axi","SystemVerilogModule:inst_up_axi"]]],["inst_up_simple_vga",,[[,,,,0,"File:axi_lite_simple_vga.v:inst_up_simple_vga","SystemVerilogModule:inst_up_simple_vga"]]]]);

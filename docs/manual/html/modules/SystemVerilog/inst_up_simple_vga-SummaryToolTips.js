@@ -1,0 +1,1 @@
+﻿NDSummary.OnToolTipsLoaded("SystemVerilogModule:inst_up_simple_vga",{158:"<div class=\"NDToolTip TModule LSystemVerilog\"><div class=\"TTSummary\">Module instance of up_simple_vga.</div></div>"});

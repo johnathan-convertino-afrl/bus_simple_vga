@@ -1,0 +1,63 @@
+<!DOCTYPE HTML>
+
+<!--Converted with LaTeX2HTML 2025 (Released January 1, 2025) -->
+<HTML lang="en">
+<HEAD>
+<TITLE>Introduction</TITLE>
+
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=utf-8">
+<META NAME="viewport" CONTENT="width=device-width, initial-scale=1.0">
+<META NAME="Generator" CONTENT="LaTeX2HTML v2025">
+
+<LINK REL="STYLESHEET" HREF="html.css">
+
+<LINK REL="next" HREF="bus_simple_vga_node4.html">
+<LINK REL="previous" HREF="bus_simple_vga_node2.html">
+<LINK REL="next" HREF="bus_simple_vga_node4.html">
+</HEAD>
+
+<BODY >
+
+<DIV CLASS="navigation"><!--Navigation Panel-->
+<A
+ HREF="bus_simple_vga_node4.html">
+<IMG WIDTH="37" HEIGHT="24" ALT="next" SRC="next.png"></A> 
+<A
+ HREF="bus_simple_vga_node2.html">
+<IMG WIDTH="26" HEIGHT="24" ALT="up" SRC="up.png"></A> 
+<A
+ HREF="bus_simple_vga_node2.html">
+<IMG WIDTH="63" HEIGHT="24" ALT="previous" SRC="prev.png"></A> 
+<A ID="tex2html62"
+  HREF="bus_simple_vga_node1.html">
+<IMG WIDTH="65" HEIGHT="24" ALT="contents" SRC="contents.png"></A>  
+<BR>
+<B> Next:</B> <A
+ HREF="bus_simple_vga_node4.html">Dependencies</A>
+<B> Up:</B> <A
+ HREF="bus_simple_vga_node2.html">Usage</A>
+<B> Previous:</B> <A
+ HREF="bus_simple_vga_node2.html">Usage</A>
+ &nbsp; <B>  <A ID="tex2html63"
+  HREF="bus_simple_vga_node1.html">Contents</A></B> 
+<BR>
+<BR></DIV>
+<!--End of Navigation Panel-->
+
+<H2><A ID="SECTION00021000000000000000">
+Introduction</A>
+</H2>
+
+<P>
+BUS SIMPLE VGA is a VGA core for reading a framebuffer in memory into a page buffer within the core. This can run in a 16 bit color
+5r6g5b mode with direct pixels from memory. An alternate 8 bit 256 color mode is available with palette swap. The palette defaults
+to IBM VGA. It supports 640x480@60 resolution with a 25 Mhz pixel clock. It also supports a 640x400(320x200)@70 resolution with
+the same pixel clock. This can be changed on the fly. In 8 bit 320x200 mode the core is super efficent with data and fills
+its internal page buffer with one full frame at the end of the vsync signal. All pixel data is transfered over a AXI read only
+interface intended for DMA operation.
+
+<P>
+<BR><HR>
+
+</BODY>
+</HTML>

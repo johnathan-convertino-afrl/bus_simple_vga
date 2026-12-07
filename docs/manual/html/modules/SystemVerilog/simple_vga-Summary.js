@@ -1,0 +1,1 @@
+﻿NDFramePage.OnPageTitleLoaded("SystemVerilogModule:simple_vga","simple_vga");NDSummary.OnSummaryLoaded("SystemVerilogModule:simple_vga",[["SystemVerilog","SystemVerilog"]],[["Modules","Module"]],[[116,0,0,"simple_vga"]]);

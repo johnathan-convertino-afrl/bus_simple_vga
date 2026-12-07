@@ -1,0 +1,1 @@
+﻿NDSummary.OnToolTipsLoaded("SystemVerilogModule:dut",{82:"<div class=\"NDToolTip TModule LSystemVerilog\"><div class=\"TTSummary\">Device under test, axi_lite_simple_vga</div></div>"});

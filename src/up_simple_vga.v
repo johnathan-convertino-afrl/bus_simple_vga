@@ -109,7 +109,7 @@ module up_simple_vga #(
   // Register Address: PALETTE_DATA
   // Defines the address offset for GPIO PALETTE_DATA.
   // (see diagrams/reg_PALETTE_DATA.png)
-  // Valid bits are from 31:0, reads the last value written.
+  // Valid bits are from 31:24 for address in palette to write. 23:0 for r8g8b8 pixel data at address. reads the last value written.
   localparam PALETTE_DATA = 4'h1;
   // Register Address: STATUS_REG
   // Defines the address offset for STATUS_REG DATA

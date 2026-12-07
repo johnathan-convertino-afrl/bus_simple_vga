@@ -1,0 +1,1 @@
+﻿NDSearch.OnPrefixDataLoaded("mod",["RegisterBit"],[["MODE_320P",,[["up_simple_vga",,,,0,"File:up_simple_vga.v:up_simple_vga.MODE_320P","SystemVerilogModule:up_simple_vga:MODE_320P"]]],["MODE_8BIT",,[["up_simple_vga",,,,0,"File:up_simple_vga.v:up_simple_vga.MODE_8BIT","SystemVerilogModule:up_simple_vga:MODE_8BIT"]]]]);
